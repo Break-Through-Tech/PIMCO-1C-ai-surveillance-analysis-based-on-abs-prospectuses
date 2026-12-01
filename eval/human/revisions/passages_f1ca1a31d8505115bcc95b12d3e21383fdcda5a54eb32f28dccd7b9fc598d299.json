@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-24T19:39:42.181910+00:00",
+  "before": null,
+  "after": {
+    "question_id": "q01",
+    "method": "tfidf",
+    "rank": "8",
+    "chunk_id": "0001193125-24-139394_6460085a42_chunk_115",
+    "relevance_label": "0",
+    "review_notes": "",
+    "source_digest": "cca59fa4fde934f7154fbe7fd64a183dc6155a907321ba516a81e89851595657"
+  }
+}
