@@ -1,16 +1,14 @@
 # PIMCO 1C - AI Surveillance Analysis Based on ABS Prospectuses
-
+An AI assistant that answers plain-English questions about SEC asset-backed securities (ABS) prospectuses, finds the relevant deals, and cites the exact passages that support each answer.
 ---
 
 ### 👥 **Team Members**
 
-**Example:**
-
 | Name             | GitHub Handle | Contribution                                                             |
 |------------------|---------------|--------------------------------------------------------------------------|
-| Saivya Telang    | @saivyatelang | Data collection, text extraction, metadata organization  |
-| Mahi Sheth       | @     |   |
-| Maxi Tran        | @  |                  |
+| Saivya Telang    | @saivyatelang | Data collection, text extraction, metadata organization, 20-question test set, evaluation review  |
+| Mahi Sheth       | @Mahisheth      | Chunking, embeddings, LLM answers with citations, Streamlit app, evaluation pipeline  |
+| Maxi Tran        | @ktranvu      | Semantic retrieval, hybrid search, search method comparison  |
 
 ---
 
@@ -18,16 +16,19 @@
 
 **Example:**
 
-- Collected **122 SEC ABS prospectus filings** in HTM/HTML format for analysis.
-- Extracted and organized text from the prospectuses using **Python, Pandas, and BeautifulSoup**.
-- Created an index containing filing information such as **deal name, filing date, filing type, and SEC metadata**.
-- Developed an initial **keyword and regular expression (regex) search** to identify potentially relevant information across prospectuses.
-- Working toward an AI-powered search and question-answering tool that can identify relevant deals and provide supporting passages from ABS prospectuses.
+- Collected 122 SEC ABS prospectus filings (form 424H, 2024–2026) from 15 issuers, including Toyota, Ford, Honda, CarMax, American Express, Verizon and Wells Fargo.
+- Extracted and cleaned the text with Python, pandas and BeautifulSoup, and built an index with deal name, filing date, filing type and SEC links (metadata matched for 122 of 122 filings).
+- Split the filings into 42,283 chunks and built hybrid search: OpenAI text-embedding-3-small vectors in a FAISS index, combined with TF-IDF keyword scores using Reciprocal Rank Fusion.
+- Generated short answers with [S#] citations using an LLM with strict rules: use only the retrieved passages, cite every claim, and say when the evidence is missing.
+- Built a Streamlit app with a Research Assistant, Prospectus Explorer, Evaluation dashboard and human Evaluation Review workspace.
+- Wrote and verified a 20-question test set with expected issuers, and built a versioned evaluation benchmark with human review.
 
 
 ---
 
 ## 👩🏽‍💻 **Setup and Installation**
+
+Requirements: Python 3.12 is recommended, along with the team's matching local `data/processed/` artifacts (too large for GitHub; ask the team for a copy).
 
 Streamlit is the primary local application. From the repository root in the VS Code terminal, select your Python environment and run:
 
@@ -50,25 +51,18 @@ The explorer covers 122 processed filings. Live retrieval covers the 12 fully in
 
 For development and evaluation, open `notebooks/btt_ai_fall_studio_pimco_1c.ipynb` in VS Code with the same Python environment. The notebook and Streamlit share retrieval, answer, and cache functions. Gradio remains available as a deprecated fallback. Set `RUN_GRADIO_FALLBACK = True` in its launch cell and run that cell to open it.
 
+Run the unit tests with `python -m unittest discover -s tests -v`.
+
+On Windows, use Python 3.12; Python 3.14 has caused errors. `prospectus_evaluation.py` uses `fcntl`, which is Mac/Linux only. When unzipping from GitHub, Windows may create a nested folder with the same name; run commands from the folder containing `app.py`.
+
 ---
 
 ## 🏗️ **Project Overview**
 
-- This project is part of the **Break Through Tech AI Program** and is being developed with **PIMCO** as the AI Studio host company.
-- The project focuses on developing an **AI-powered surveillance and search tool** for ABS prospectuses.
-- The goal is to help users efficiently search through large collections of **Asset-Backed Securities (ABS) prospectuses**.
-- ABS prospectuses contain large amounts of detailed information that can be time-consuming to review manually.
-- The tool aims to allow users to ask questions in **plain language** and identify relevant deals and supporting passages.
-- An example question is:
-  - **"Which deals appear to use paper (physical) custody?"**
-- The project is being developed in stages:
-  - Data collection
-  - Text extraction
-  - Metadata organization
-  - Keyword and regex search
-  - Semantic search
-  - AI-generated responses
-  - Supporting citations
+- This project is part of the Break Through Tech AI Program, developed with PIMCO as the AI Studio host company.
+- ABS prospectuses average about 147,000 words each (83,000 to 586,000). Answering one question across many deals by hand takes hours.
+- Goal: let a user ask a question in plain English, such as "Which deals appear to use paper (physical) custody?", and get back the relevant deals, a short answer, and the supporting passages with links to the SEC filing.
+- Why it matters: analysts can screen many deals at once for features like custody, servicing and borrower credit quality, and every answer can be checked against its source.
 
 ---
 
@@ -82,6 +76,7 @@ For development and evaluation, open `notebooks/btt_ai_fall_studio_pimco_1c.ipyn
 - The prospectus files were collected from **SEC EDGAR**.
 - The HTM files were processed using **BeautifulSoup** to extract readable text.
 - Each filing is represented as a row in a Pandas DataFrame.
+- The filings cover 15 issuers across auto loans and leases, motorcycle loans, credit cards, phone device payment plans, and commercial mortgages. There are no empty documents or missing dates, names, CIKs, or SEC URLs.
 - The current index includes:
   - Deal/entity name
   - Filing date
@@ -93,55 +88,61 @@ For development and evaluation, open `notebooks/btt_ai_fall_studio_pimco_1c.ipyn
   - Primary document name
   - SEC document URL
 - SEC metadata was matched by filename to **122 of 122 local filings**. Five filenames map to multiple manifest accessions. The notebook resolves the current five from local HTML and SEC filing evidence and reports unresolved collisions without selecting a candidate.
-- Initial keyword testing showed:
+- Initial keyword search baseline showed:
   - `"physical"` → **122 filings**
-  - `"custody"` → **94 filings**
   - `"custodian"` → **122 filings**
   - `"paper"` → **122 filings**
+  - `"custody"` → **94 filings**
   - `"physical custody"` → **0 filings**
-- These results showed that broad keyword searches can return too many results.
-- The results also showed that relevant information may be described using different wording across prospectuses.
-- The project is therefore moving toward **regex and semantic search** to identify related concepts.
 
+Broad terms match nearly every filing, and the exact phrase matches none, because issuers describe the same idea in different words. Many top keyword hits were table-of-contents lines rather than substantive text. This motivated semantic search.
 
-**Potential visualizations to include:**
-
-* Plots, charts, heatmaps, feature visualizations, sample dataset images
 
 ---
 
 ## 🧠 **Model Development**
 
-**You might consider describing the following (as applicable):**
-
-* Model(s) used (e.g., CNN with transfer learning, regression models)
-* Feature selection and Hyperparameter tuning strategies
-* Training setup (e.g., % of data for training/validation, evaluation metric, baseline performance)
-
+| Step             | What we did | Why                                                             |
+|------------------|---------------|--------------------------------------------------------------------------|
+| Chunking   | 500-word chunks with 75-word overlap → 42,283 chunks. Each chunk keeps its deal name, filing date and SEC link. | Small enough to embed and cite; overlap keeps sentences that cross a boundary.  |
+| Embeddings       | 	OpenAI text-embedding-3-small (1,536 dimensions), stored in a FAISS index. Embedding progress is checkpointed and resumable.   | Matches meaning, not just exact words; checkpoints avoid paying twice.  |
+| Keyword scores        | TF-IDF over the indexed chunks.    | Catches exact legal terms (e.g. "true sale") that embeddings can miss.  |
+| Hybrid retrieval   | Semantic and keyword rankings merged with Reciprocal Rank Fusion. | More robust than either method alone. |
+| Answer generation       | 	Top 8 passages sent to the LLM with a strict prompt (version task2_v2): answer only from the excerpts, cite every claim with [S#], say "not established" instead of guessing, and don't confuse a sale with a pledge or lien recording with custody.   | Grounded, checkable answers.  |
+| Citation checks        | Every [S#] in an answer is checked against the passages actually provided.    | Catches invented or broken citations.  |
 
 ---
 
 ## 📈 **Results & Key Findings**
 
-**You might consider describing the following (as applicable):**
+Search method comparison (pilot questions):
 
-* Performance metrics (e.g., Accuracy, F1 score, RMSE)
-* How your model performed
-* Insights from evaluating model fairness
+| Method            | Result                   |
+|------------------|---------------|
+| Keyword / regex   | Broad terms matched all 122 filings; "physical custody" matched 0 |
+| Semantic only       | 	Precision@5 = 0.20 on the "true sale" question   |
+| Hybrid (final)        | Precision@5 = 0.40 on the "true sale" question; 0.80 on a cross-deal custody question  |
 
-**Potential visualizations to include:**
+**Answer quality (manual review of 5 answers):** 5 of 5 had valid citation IDs; 4 of 5 passed on factual correctness, citation support and handling uncertainty. The fifth (true sale) was correct but opened with a "No" that was too definitive, which led to the stricter task2_v2 prompt. When asked for a custodian's street address that the filings don't contain, the model correctly declined to invent one.
 
-* Confusion matrix, precision-recall curve, feature importance plot, prediction distribution, outputs from fairness or explainability tools
+**20-question benchmark:** 8 of 20 questions could be tested within the 12 indexed filings. For every cross-deal question we could test, at least one expected issuer appeared in the top 5 results. The other 11 questions need issuers that are not yet embedded (e.g. Harley-Davidson, BMW, Verizon, Wells Fargo), and the trick question (student loans) is scored by human review.
+
+**Key findings:**
+- Combining meaning-based and keyword search worked better than either alone.
+- Strict, citation-first prompting kept answers grounded and honest about missing evidence.
+- Near-identical filings from one issuer can crowd the top results, so results should be grouped by issuer.
+- Table-of-contents text can outrank substantive passages and should be down-weighted.
+
 
 ---
 
 ## 🚀 **Next Steps**
 
-**You might consider addressing the following (as applicable):**
-
-* What are some of the limitations of your model?
-* What would you do differently with more time/resources?
-* What additional datasets or techniques would you explore?
+- Embed the remaining 110 filings (budget permitting) and re-run the full 20-question benchmark.
+- Complete the human review of the top-5 passages and generated answers to report final Precision@5, recall and answer-quality scores.
+- Recommendations for PIMCO: use hybrid search for long legal and financial documents, and always show sources with a human reviewer in the loop.
+- With more time: add final 424B prospectuses and more deal types, re-rank results by section, and try a multi-step agent that compares deals and writes summaries.
+- Known limitations: partial document coverage; evaluation questions were written by the team rather than an independent held-out set; the app was built and tested mainly on macOS.
 
 ---
 
@@ -154,15 +155,19 @@ This project is licensed under the MIT License.
 
 ---
 
-## 📄 **References** (Optional but encouraged)
+## 📄 **References**
 
-Cite relevant papers, articles, or resources that supported your project.
+- SEC EDGAR Full-Text Search: https://www.sec.gov/edgar/search/
+- OpenAI embeddings (text-embedding-3-small)
+- FAISS: https://github.com/facebookresearch/faiss
+- Streamlit: https://streamlit.io
+- Cormack, Clarke & Büttcher (2009), Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods
 
 ---
 
-## 🙏 **Acknowledgements** (Optional but encouraged)
+## 🙏 **Acknowledgements**
 
-Thank your Challenge Advisor, host company representatives, TA, and others who supported your project.
+Thank you to our Challenge Advisor Ji Zhang and the PIMCO team, our AI Studio Coach Darshan Ugale, and the Break Through Tech AI Program for their guidance and support.
 
 ## Benchmark and human review
 
