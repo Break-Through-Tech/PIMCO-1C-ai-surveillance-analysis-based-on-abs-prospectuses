@@ -8,22 +8,10 @@ import streamlit as st
 import prospectus_evaluation as ev
 import prospectus_review as review
 from prospectus_backend import sec_url
+from prospectus_review import proposal_rows, valid_passage
 
 RATINGS = ("PASS", "PARTIAL", "FAIL")
 RELEVANCE = {"2": "2 · Directly relevant", "1": "1 · Partially relevant", "0": "0 · Irrelevant"}
-
-
-def proposal_rows(backend):
-    config = json.loads((backend.root / "eval" / "heldout_proposals_v1.json").read_text())
-    numbered = {(chunk["accession"], chunk["chunk_index"]): chunk for chunk in backend.chunks
-                if chunk["file_name"] in backend.complete_files}
-    rows = []
-    for qid, question, requested in config["questions"]:
-        evidence = [numbered[accession, number]["chunk_id"]
-                    for accession, numbers in requested.items() for number in numbers]
-        case_id = ev.digest([config["version"], backend.index_digest, question, evidence])
-        rows.append(dict(question_id=qid, question=question, case_id=case_id, evidence=evidence))
-    return config["version"], rows
 
 
 def chunk_view(chunk):
@@ -32,15 +20,6 @@ def chunk_view(chunk):
     if url := sec_url(chunk["doc_url"]):
         st.link_button("Open SEC filing", url)
     st.text(chunk["text"])
-
-
-def valid_passage(backend, row):
-    chunk = backend.resolve_source(row)
-    if (chunk and chunk["file_name"] in backend.complete_files
-            and all(row[k] == chunk[k] for k in ("filing_date", "text"))
-            and row["source_ref"] == f"S{row['rank']}"):
-        return chunk
-    return None
 
 
 def save_form(backend, directory, kind, row, widgets, current_rows, benchmark=None, *, form_variant="manual"):

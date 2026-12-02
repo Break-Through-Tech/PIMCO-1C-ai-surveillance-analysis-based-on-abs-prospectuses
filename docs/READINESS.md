@@ -1,0 +1,128 @@
+# ABS Surveillance migration and readiness report
+
+Updated December 2, 2026
+
+The Gradio application is ready for the four saved offline demos. The development benchmark has rankings for 16 questions and 75 AI passage suggestions. The validated recovery restored 22 authentic judgments, including 14 of 75 primary passages. The workspace has zero complete filing truth sets and zero generated benchmark answers. Independent held-out accuracy and live endpoint behavior remain open.
+
+## A. Gradio migration
+
+| Area | Delivered |
+|---|---|
+| Research Assistant | Multi-turn transcript of standalone questions, saved examples, a new-conversation control, queued submissions, clear errors, and answer labels for saved, cached and live results. The 65/35 workspace uses a separate transcript heading, generous message spacing, a selected-response header and distinct cited and additional passage cards. |
+| Supporting evidence | Expandable original passages, source IDs, filing names and dates, SEC links, cited and additional passage groups, and unresolved citation messages. Earlier answers remain selectable after scope changes. |
+| Prospectus Explorer | All 122 processed records, issuer and accession search, issuer/year/form/index-status filters, filing metadata and SEC links, and a handoff to research for complete filings. |
+| Evaluation | Development coverage, human-reviewed primary and per-method results, answer rubric scores, gold and candidate overlap, AI passage metrics, and gaps in semantic, answer and held-out coverage. |
+| Evaluation Review | Primary and all passage queues, confidence and flag filters, explicit AI acceptance and override, full-scope filing checklists, generated answer review, independent held-out approvals and an isolated review workspace, metric recalculation and immutable export. Existing human CSV paths and revision records are shared with Streamlit. |
+| Launch and handoff | Loopback-only Gradio launcher and offline default. Legacy Streamlit remains available. Its individual Overview page was folded into coverage and navigation. No standalone Gradio live embedding, answer generation, or fresh AI judging was run during validation. |
+
+[Research Assistant at 1440 × 1000](screenshots/research-desktop.png) · [Research Assistant at 1200 × 900](screenshots/research-laptop.png) · [Prospectus Explorer](screenshots/explorer-laptop.png) · [Evaluation](screenshots/evaluation-laptop.png) · [Evaluation Review](screenshots/evaluation-review-laptop.png)
+
+Offline demo fallback images [Toyota collections timing](screenshots/research-desktop.png) · [Toyota paper and electronic custody](screenshots/demo-paper-custody.png) · [Cross-filing electronic custody](screenshots/demo-cross-filing-custody.png) · [Unknown custodian identity](screenshots/demo-insufficient-evidence.png)
+
+New files are `gradio_app.py`, `gradio_review.py`, `tests/test_gradio_app.py`, `tests/test_notebook_preprocessing.py`, this report and its screenshots. Updated files are `README.md`, `prospectus_backend.py`, `prospectus_evaluation.py`, `prospectus_review.py`, `evaluation_review_page.py` and the notebook’s Milestone 1 preprocessing cell. The existing pinned Gradio dependency suffices. Streamlit remains in the requirements for the legacy app. This follow-up adds `prepare_evaluation.py`, `tests/test_evaluation_preparation.py` and the [Task 2 report](../eval/MILESTONE3_TASK2_REPORT.md). It updates both Gradio modules, `prospectus_review.py`, `prospectus_task2.py`, the Gradio test fixture, dependency annotations, the README and this report with refreshed screenshots. The original ZIP, FAISS files, raw filings and evaluation run were retained.
+
+## B. Full project health audit
+
+| Component | Status | Evidence | Issue | Priority |
+|---|---|---|---|---|
+| Corpus integrity | PARTIALLY WORKING | 122 raw HTML records, 121 distinct file hashes, 129 manifest rows, all 122 records matched. The two January 14, 2026 Bridgecrest filenames are byte-identical and reference accession `0001104659-26-003790`. | The same accession was retained under two entity records. Confirm the intended unit of analysis before deduplication or indexing. | P1 |
+| Manifest provenance | WORKING | `validate_manifest` resolved all five filename/accession collisions. Two Verizon covers matched their retained series and Class B amounts. Three American Express files matched unique primary-document markers. Every processed record’s accession, date and SEC URL matched the selected manifest row. | This checks retained local metadata and files. Independent EDGAR re-download was outside the offline test. | P2 |
+| Parsing and chunking | WORKING | The offline notebook processed all 122 raw HTML files with zero empty text or missing dates, deal names, CIKs or SEC URLs. Three raw filings were also checked directly against the retained text. All 42,283 chunks had unique IDs, sequential per-file positions, exact character slices in `abs_index.csv`, consistent accession/date/URL and at most 500 words. | Legal tables and layout are flattened. No table extraction metric is available. | P2 |
+| FAISS and source mapping | WORKING | `ProspectusBackend` loaded 2,808 × 1,536 vectors. Norms ranged from 0.9999998 to 1.0000001. Archive hash, row-order hash and vector count passed. All 224 saved Task 2 passage rows matched original chunk text and filing URL. | Provider embedding identity was checked through saved checkpoint metadata and replay, with no new embeddings generated. | P1 |
+| Index coverage | PARTIALLY WORKING | 12 complete filings, 1 partial and 109 unindexed. American Express July 11, 2024 contains 169/235 vectors. Both related Bridgecrest records are outside search coverage. | Search conclusions apply to the 12 complete records, a small subset of the corpus. | P1 |
+| Keyword and regex retrieval | WORKING | Notebook search supports year, form, keywords, regex and snippets. Task 2 contains 128 plain TF-IDF passage ranks. q17 plain TF-IDF found 0/1 known gold at 8. | Broad terms and contents pages surface generic matches. | P1 |
+| Semantic and hybrid retrieval | PARTIALLY WORKING | Real vectors, scoped TF-IDF and RRF were exercised with a controlled query vector. Saved hybrid data includes 64 ranked passages. The true-sale supplement moved q18 from 0/4 to 4/4 known gold at 8 in the development replay. | Exact scoped semantic exports are pending for this benchmark. New provider query embeddings and live ranking quality are unverified. q18 is development evidence. | P1 |
+| Scope and cross-filing retrieval | WORKING | Actual-index tests restricted results to Toyota or distinct complete filings. Saved custody demo returned eight distinct filings. Toyota S1 and six dated AFS passages support electronic contract control arrangements. | Six AFS filings use similar language and can crowd out issuer diversity. American Express S2 discusses insolvency and is cited as a limit on the result. | P1 |
+| Prompt and answer generation | PARTIALLY WORKING | `task2_v2` prompts with filing-scoped excerpts, citation IDs, uncertainty and distinctions between sale, pledge, title and custody. Mocked completions verified request construction, caching and limits. | Provider compatibility, latency and new claim-level support require approved live checks. The historical true-sale answer opens with an overdefinitive “No.” | P1 |
+| Citations and abstention | WORKING | Four saved demos had resolved citation IDs and correct source mappings. Toyota S1 establishes conditional Payment Date timing and a two-business-day fallback. The custodian identity demo abstains on the exact name and address. The saved cross-filing S3 date was corrected against its source. | Historical samples establish demo behavior. General factual accuracy still requires independent review. | P1 |
+| Offline examples and cache | WORKING | All four requested demos loaded in Chrome. Exact-scope cache integration test reused a result at the session cap with zero retrieval calls. Offline misses return a safe error. | Availability of cached custom questions depends on the restored cache and exact request identity. | P2 |
+| Development benchmark | PARTIALLY WORKING | The broad question bank has 20 rows. The current scoped export ranks 16/16 development cases, including 15 positive cases and q19 abstention. It contains 224 passage rows across four methods. | Only q17 and q18 have existing gold in the scoped rank-comparison table. Other overlap figures use candidate proposals. s07 has 0/1 candidate matches in the top eight. | P1 |
+| Human retrieval and filing truth | PARTIALLY WORKING | 14/75 authenticated primary ratings and 0/7 verified complete filing sets. Primary Precision@5 is 30.0% and Evidence Hit Rate@5 is 100.0%, both over two fully reviewed questions. | Review 61 primary passages and verify seven full filing sets. Filing hit and recall are pending. | P1 |
+| AI passage suggestions | WORKING | `eval/ai_passage_reviews.csv` joined one-to-one to all 75 positive primary top-five rows by exact evidence identity. The mean AI Precision@5 was 52% over 15 questions, counting only score 2 as directly relevant. Source excerpts matched and 19 items were flagged for review. | AI results describe passage relevance. Independent correctness needs human judgment. | P1 |
+| Answer quality benchmark | PARTIALLY WORKING | 16 ready-to-run plans, 0 generated Task 2 answers and 0 scored dimensions. The five historical manual pilot reviews remain in `task2_answers/task2_manual_evaluation.csv`. | No new approved completions or human answer review of the scoped benchmark. Historical pilot scores are preliminary. | P1 |
+| Independent held-out evaluation | MISSING | Fifteen team-authored proposals are present. Separate approval, frozen-manifest TF-IDF ranking, passage/filing/answer review and metric export passed an isolated fixture test. Export refused an unapproved set in Chrome. | Independent approval, an untouched evaluation run and scored results are outstanding. | P1 |
+| Research and navigation | WORKING | Chrome tested all four demos, multi-turn source selection after scope change, reset, offline error, Explorer filters and return to research. Both laptop and desktop viewports were checked. | Questions are independent. Carrying earlier turns into retrieval would change answer behavior and needs separate validation. | P2 |
+| Review and exports | WORKING | Gradio review tests use actual benchmark evidence. A disposable copy with 14/75 ratings loaded and validated all 75 primary passages. Revision and recalculation succeeded with audit records. | The authentic branch upload is restored. The original crash trace is unavailable. The available Streamlit build passed the 14/75 reproduction attempt and rank change. | P1 |
+| Setup and dependencies | PARTIALLY WORKING | Local macOS with Python 3.13.9 and Gradio 6.32.0 ran the suite and Chrome. Installed dependency check found no conflicts. The supplied ZIP passed CRC and its core checkpoint files matched the active bundle byte-for-byte. | Most dependencies remain unpinned. Fresh installs on Windows, Linux and Python 3.12 were not exercised here. | P1 |
+| API safeguards and local security | WORKING | Local app starts offline and requires a launch opt-in and per-submission consent for new calls. Cache identity includes scope and checkpoint version. Session cap test covered three uncached attempts, no retries. Handlers are private, the launcher binds to 127.0.0.1, and the Gradio file route returned HTTP 403 for `.env`. The credentials file is gitignored. | Provider credentials, network and quotas were outside this offline verification. | P1 |
+| Performance and reproducibility | PARTIALLY WORKING | Local artifact startup and both viewport walkthroughs completed. Integration tests replay source mapping and evidence against the supplied cache and index. | No formal load or concurrent-browser latency benchmark. Routine review is designed for local use. | P2 |
+
+## C. Milestone completion checklist
+
+The requirement language comes from [Challenge Project Overview](../Challenge-Project-Overview.md) and [Getting Started for Fellows](../Getting-Started-for-Fellows.md). `SME_Feedback.md` contains no substantive feedback. Local branch history identifies Milestone 3 Tasks 1 and 2, while the challenge brief describes the UI and evaluation collectively. The available `origin/main`, `origin/mahi/milestone-3` and `origin/saivya/milestone-2` refs include teammate ratings under `eval/human/` and an empty `ST_passage_rating` file. They contain no separately numbered Task 3 or Task 4 rubric. Obtain official task descriptions, acceptance criteria, assigned owners and any teammate branch or deliverable links.
+
+| Milestone and requirement | Implementation and evidence | Status | Missing work and next action | Priority |
+|---|---|---|---|---|
+| M1 · Collect SEC ABS prospectuses | 122 local HTML records matched to the SEC manifest and compiled into a searchable collection. | PARTIALLY WORKING | The brief specifies 424B filings and PDF extraction. Confirm acceptance of the retained 424H HTML corpus with the advisor. Resolve the two Bridgecrest entity records. | P1 |
+| M1 · Extract text and build index table with deal, ticker, filing and text | Notebook parses HTML. `abs_index.csv` includes deal name, filing metadata, accession, CIK, URLs and normalized text. Chunk slices and sample extraction verified. | PARTIALLY WORKING | Confirm ticker handling and a deal taxonomy. There is no ticker field in the processed index. | P1 |
+| M1 · Basic keyword/regex and metadata filtering | Notebook `search_filings` exposes phrase/regex and year/form scope, with matching snippets. Explorer filters metadata. | WORKING | Confirm whether advisor expects a distinct ABS collateral/deal-type filter. | P2 |
+| M2 · Embeddings and semantic retrieval | Existing FAISS checkpoint uses 2,808 OpenAI embeddings. Source mapping, hybrid fusion, filtering and replay were tested. | PARTIALLY WORKING | Perform approved semantic smoke test if needed. Agree on target filing coverage before indexing additional documents. | P1 |
+| M2 · Short LLM answer with citations to supporting deals | Four supported saved demo answers and dated sources. `task2_v2` generator and request caps verified with stubs. | PARTIALLY WORKING | Verify the approved provider and review new answers claim by claim. | P1 |
+| M3 Task 1 · Lightweight UI, based on the repository’s mapping | Gradio interface verified in Chrome. Streamlit fallback retained. | WORKING | Rehearse the offline walkthrough on the presenter’s laptop. | P0 |
+| M3 Task 2 · Test-question evaluation, based on the repository’s mapping | 16-case development run, saved gold/candidate comparisons, review tools and 15 proposed held-out questions. | PARTIALLY WORKING | Verify passage and filing truth, review answer quality, independently approve and score the held-out set. | P1 |
+| M3 Task 3 · Official task definition unavailable | Existing Gradio evaluation and review use the versioned artifact contract. | NOT VERIFIED | Request the official description and teammate branch, then reconcile evaluation readers and writers. | P1 |
+| M3 Task 4 · Official task definition unavailable | Gradio demo and handoff are present. | NOT VERIFIED | Request the official description and teammate branch, then reconcile the shared UI entry point, notebook exports and documentation. | P1 |
+| Cross-milestone · GitHub Projects planning board | The challenge brief and fellow guide request a board. Local repository files cannot establish its status. | NOT VERIFIED | Confirm board ownership and weekly task coverage with the team. | P2 |
+| Optional stretch · Multi-step agent, automatic answer checker or cross-deal summarization | Cross-deal custody summary demonstrated. AI suggestions cover passage relevance. | PARTIALLY WORKING | Agent and automatic answer-checker are optional. Defer until required evaluation is complete. | P2 |
+
+If teammates are working on Tasks 3 or 4, coordinate `task2_v1` question IDs, checkpoint digests, passage keys and human review schemas. Changing tokenizer/chunk order, candidate evidence, passage ranks or source text can invalidate existing judgments. Keep held-out exports separate from development artifacts.
+
+## D. Bugs found and fixed
+
+| Finding | Cause and fix | Regression evidence |
+|---|---|---|
+| Cross-filing saved answer mislabeled AFS S3 | Historical answer text said January 5, 2025. The matching S3 chunk is filed January 6, 2025. The loader corrects the known wording after verifying the source. The original JSON stays intact. | `test_saved_demos_grounding_and_old_evidence` checks the corrected date, source scope, citations and evidence text. |
+| Saved examples could load passages outside their advertised scope | The old loader checked the index lookup but did not require complete filings or enforce a single-filing example’s scope. The loader now checks both. | The demo regression verifies that all single-filing sources match and the cross-filing example resolves distinct filings. |
+| Windows import failed on `fcntl` | The shared evaluation module imported a Unix-only module unconditionally. Windows uses a byte-range advisory lock. Unix continues using the existing lock files and flock protocol. | Existing save/revision/export tests passed on macOS. Windows runtime verification is pending. |
+| Transcript clear could leave independent evidence state | Gradio provides a built-in chat clear control. It now shares the new-conversation handler and preserves the API attempt counter. | App wiring, malformed cached-answer handling and the reset callback are covered in the Gradio integration tests. Chrome verified the new-conversation reset. |
+| Passages crash after 14/75 | The original exception was unavailable. The judgment discrepancy was traced to the branch upload and ZIP layout. Streamlit’s matching workflow opened successfully with 14 disposable ratings and survived a rank change. Gradio validates the passage against the loaded checkpoint, handles stale or missing review items, and keeps its review form state scoped to the selected item. | `test_review_at_fourteen_and_explicit_override_with_audit` opens all 75 passages with a disposable 14-rating history, exercises conflicts and verifies exported files. |
+| Notebook preprocessing crashed on filing-date conversion | A focused traceback showed pandas 2.2.2 crashing in its nanosecond datetime conversion on Python 3.13. The notebook parses ISO dates with the Python standard library. It also counts words without materializing corpus-wide token lists. | `test_word_counts_and_iso_dates` covers valid and missing dates, a malformed date, Unicode whitespace and a long filing-sized input. The full offline notebook replay passed. |
+| Stale README launch and broken report links | README named Streamlit as primary and linked to missing Markdown reports. Setup now uses Gradio and links to this report. | CLI launched and screenshots were taken against the same installed Gradio version listed in requirements. |
+
+## E. Missing work
+
+| Needed for | Work | Priority |
+|---|---|---|
+| Final presentation | Restore the bundle on the presentation laptop and rehearse the four example turns and source inspection. Use the restored snapshot’s review denominators. | P0 |
+| Final presentation | If live generation is required, get PIMCO approval and run a bounded smoke test. | P0 conditional |
+| Milestone completion | Complete passage relevance and filing truth review. Approve an independent held-out set and score retrieval and supported answers according to the brief. | P1 |
+| Milestone completion | Get the numbered Task 3/4 descriptions and any separate SME notes. Confirm M1 form, format, ticker and deal-type expectations. | P1 |
+| Milestone completion | Review ready answers after approved generation. Report explicit counts for AI suggestions, human labels and independent results. | P1 |
+| Optional | Increase index coverage under a separately approved budget. Check issuer diversity, genre and layout noise, and citation support on development queries. | P2 |
+| Optional | Assess conversation-aware retrieval, pinned dependencies and cross-platform CI in a separate change. | P2 |
+
+## F. Test results
+
+| Check | Result |
+|---|---|
+| Original automated suite | 17 passed. |
+| Final automated suite | 29 passed, 0 failed. Added regressions cover exact recovery, batch planning, filing review gates and isolated held-out scoring and answer preparation. |
+| macOS Chrome | Passed at 1440 × 1000 and 1200 × 900. All four demos, status filtering, research handoff, prior evidence after scope change, reset, offline misses, SEC cite targets, review navigation, the 12-filing checklist and unapproved held-out export rejection were checked. A separate temporary browser run verified the 14/75 state, guarded AI acceptance, override, reload and metric export. No JavaScript exceptions. |
+| Notebook replay | All offline code cells ran through raw HTML preprocessing, saved retrieval replay and benchmark export in a disposable clone. The Task 2 export reproduced the same identifier and all 16 ranked cases. The dependency-install cell was skipped because dependencies were already installed. |
+| Offline data and demos | Validated ZIP core files, all 42,283 chunks and all 224 scoped replay passages. Four requested saved answers displayed and their key passages were inspected. |
+| API requests | Zero live PIMCO/OpenAI requests. Existing embeddings were reused. Provider behavior was mocked where needed. |
+| Unverified | Windows and Linux runtime, provider availability and latency, new answer quality, independent held-out accuracy, and current external SEC link availability. |
+
+## G. Recommended next steps and owners
+
+| Order | Owner | Action and completion evidence |
+|---|---|---|
+| 1 | Presenter | Rehearse the four demos from a restored bundle. Confirm the 12-filing scope disclosure and select a prior answer after changing scope. |
+| 2 | User and team lead | Back up the recovered human inputs and revision logs. Locate the Task 3/4 materials and confirm teammate ownership. |
+| 3 | Teammates and independent reviewer | Review primary passages and filing truth. Independently approve or revise the 15 held-out proposals and preserve the approved manifest before ranking. |
+| 4 | PIMCO approval and evaluation owner | If authorized, run the bounded endpoint smoke test, then use the existing capped notebook batches for missing semantic rankings or answers. |
+| 5 | Evaluation teammate | Recalculate and export immutable metrics, review answer claims, and report reviewed denominators and held-out results for handoff. |
+| 6 | User and challenge advisor | Confirm corpus scope and milestone acceptance. Decide whether more embeddings or collateral sectors are needed after the presentation. |
+
+
+## H. Corpus sign-off
+
+- **Filing form and format.** The challenge asks for SEC 424B filings and PDF text extraction. The retained manifest and raw file names identify all 122 records as 424H HTML. The notebook reads these assets with BeautifulSoup and extracts searchable text and metadata. This meets the functional search, snippet and provenance goals for the retained corpus. Alex Zhang should confirm whether preliminary HTML coverage meets the form and format requirement or whether final filings and a PDF extraction test are needed.
+- **Ticker requirement.** The milestone names ticker in its index-table fields. The current index has deal/entity name, CIK, accession, date, primary-document name and SEC URL. Ask whether the expected ticker identifies the sponsor, depositor, issuer or traded security. If required, add a separately sourced mapping keyed by the confirmed role and stable identifier, with provenance, verification date and explicit missing values. Preserve existing chunk identity.
+- **Bridgecrest records.** The January 14, 2026 records share accession `0001104659-26-003790`, primary document `tm2533696d1_424h.htm` and exact HTML bytes. Their paths use different CIKs. The cover identifies the trust, CIK `0002101434`, as issuing entity and Bridgecrest Auto Funding LLC, CIK `0001974820`, as depositor. These are distinct entity records for one source document. Ask the advisor to confirm a document-centric index with both roles retained before deduplicating future embeddings or changing coverage counts.
+
+The [Task 2 evaluation report](../eval/MILESTONE3_TASK2_REPORT.md) records the archived source commit, immutable exports, pending review items, exact cache checks, batches awaiting authorization and the held-out workflow.
+
+## I. Independent AI retrieval evaluation
+
+The full development review now has 75 independent AI passage proposals and 84 filing decisions across seven questions and all 12 indexed filings. The AI results are 44.0% passage Precision@5 and 73.3% evidence hit rate across 15 questions. Filing hit rate is 83.3% and macro recall is 58.8% across six complete positive proposals. q01 remains uncertain. The human-reviewed progress remains 14/75 primary passages and 0/7 complete filing sets. The local suite passed all 32 tests, and Chrome verified the independent review controls. [Review results, evidence and approval steps](../eval/INDEPENDENT_RETRIEVAL_REVIEW.md)

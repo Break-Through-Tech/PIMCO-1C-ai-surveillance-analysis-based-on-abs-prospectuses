@@ -31,7 +31,7 @@ def _check_rows(rows, lookup, scope):
             raise ValueError(f"Invalid retrieval source: {row['chunk_id']}")
 
 
-def replay(cases, chunks, complete_files, vectorizer, matrix, get_issuer, baseline, improved, semantic=None):
+def replay(cases, chunks, complete_files, vectorizer, matrix, get_issuer, baseline, improved, semantic=None, *, lexical_only=False):
     lookup = {chunk["chunk_id"]: chunk for chunk in chunks}
     numbered = {(chunk["file_name"], chunk["chunk_index"]): chunk for chunk in chunks}
     items, proposals, comparisons, chosen = [], [], [], {}
@@ -43,7 +43,8 @@ def replay(cases, chunks, complete_files, vectorizer, matrix, get_issuer, baseli
         eligible = [i for i, chunk in enumerate(chunks) if chunk["file_name"] in scope]
         order = ev.keyword_order(vectorizer, matrix[eligible], question)
         lexical = [eligible[i] for i in order]
-        revised = ev.true_sale_order(question, target, lexical, vectorizer, matrix, eligible)
+        revised = lexical if lexical_only else ev.true_sale_order(
+            question, target, lexical, vectorizer, matrix, eligible)
         methods = {"tfidf": [chunks[i] for i in lexical]}
         if revised != lexical:
             methods["tfidf_true_sale"] = [chunks[i] for i in revised[:8]]

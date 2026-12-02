@@ -1,4 +1,4 @@
-"""Shared ABS retrieval and answer pipeline for Streamlit and Jupyter."""
+"""Shared ABS retrieval and answer pipeline for Gradio, Streamlit, and Jupyter."""
 import gzip
 import hashlib
 import json
@@ -597,8 +597,22 @@ class ProspectusBackend:
                 if not isinstance(result["question"], str) or not isinstance(result["answer"], str):
                     continue
                 sources = result.get("sources", [])
-                if sources and all(self.resolve_source(source) for source in sources):
-                    yield {"key": key, "label": title, "file": file, "result": result}
+                if not sources or not all(
+                    self.resolve_source(source)
+                    and source["file_name"] in self.complete_files
+                    and (file is None or source["file_name"] == file)
+                    for source in sources
+                ):
+                    continue
+                if key == "cross":
+                    # Correct the date in the historical answer against its validated S3 filing.
+                    dated_source = next((source for source in sources if source["reference"] == "S3"), None)
+                    if dated_source and self.resolve_source(dated_source)["filing_date"] == "2025-01-06":
+                        result["answer"] = result["answer"].replace(
+                            "AFS SENSUB CORP — January 5, 2025 filing",
+                            "AFS SENSUB CORP — January 6, 2025 filing",
+                        )
+                yield {"key": key, "label": title, "file": file, "result": result}
             except (OSError, ValueError, KeyError, TypeError):
                 continue
 

@@ -91,8 +91,11 @@ def save(directory, kind, row, values, expected, current_rows, complete_files):
                 allowed = {"PASS", "PARTIAL", "FAIL"} | ({"NA"} if field == "appropriate_abstention" else set())
                 if normalized[field] not in allowed:
                     raise ValueError("Score every rubric dimension.")
-        if kind == "heldout" and normalized["decision"] not in {"approved", "needs_revision"}:
-            raise ValueError("Select a held-out approval decision.")
+        if kind == "heldout":
+            if normalized["decision"] not in {"approved", "needs_revision"}:
+                raise ValueError("Select a held-out approval decision.")
+            if normalized["decision"] == "approved" and not row.get("evidence"):
+                raise ValueError("A held-out approval requires supporting candidate evidence.")
         updated = dict(zip(KEYS[kind], identity)) | normalized | {"source_digest": source_hash}
         if old == updated:
             return
@@ -137,10 +140,11 @@ def export_review(run, summary, complete_files):
                         answers, complete_files)
 
 
-def approved_heldout(directory, version, rows, index, lookup):
+def approved_heldout(directory, version, rows, index, lookup, *, write=True):
     decisions = inputs(directory / "human", "heldout")
     if not rows or any(
-        decisions.get(key("heldout", row), {}).get("decision") != "approved"
+        not row["evidence"] or any(cid not in lookup for cid in row["evidence"])
+        or decisions.get(key("heldout", row), {}).get("decision") != "approved"
         or decisions.get(key("heldout", row), {}).get("source_digest") != fingerprint("heldout", row)
         for row in rows
     ):
@@ -153,10 +157,10 @@ def approved_heldout(directory, version, rows, index, lookup):
                           approved_candidate_chunks=row["evidence"]))
     payload = dict(version=version, index=index, cases=cases)
     path = directory / f"approved_{ev.digest(payload)[:16]}.json"
-    return ev.write_once(path, json.dumps(payload, ensure_ascii=False, indent=2))
+    return ev.write_once(path, json.dumps(payload, ensure_ascii=False, indent=2)) if write else path
 
 
-def load_ai_passage_reviews(path, passages, cases):
+def load_ai_passage_reviews(path, passages, cases, *, allow_empty_irrelevant=False):
     """Join offline suggestions to exactly the primary positive benchmark evidence."""
     positive = {case["id"] for case in cases if not case["abstention"]}
     primary = [row for row in passages if row["primary"] in ("True", True)
@@ -175,7 +179,8 @@ def load_ai_passage_reviews(path, passages, cases):
                 or item["confidence"] not in {"High", "Medium", "Low"}
                 or item["human_review_recommended"] not in {"yes", "no"}
                 or not item["reasoning"].strip()
-                or not item["supporting_excerpt"]
+                or (not item["supporting_excerpt"] and not (
+                    allow_empty_irrelevant and item["relevance_score"] == "0"))
                 or item["supporting_excerpt"] not in passage["text"]):
             raise ValueError(f"AI suggestion has invalid evidence or metadata: {identity}")
     return [(item, by_key[identity]) for item, identity in zip(suggestions, ai_keys)]
@@ -186,3 +191,91 @@ def ai_precision(suggestions):
     return ev.reviewed_precision([
         item | {"relevance_label": item["relevance_score"]} for item in suggestions
     ])
+
+def proposal_rows(backend):
+    config = json.loads((backend.root / "eval" / "heldout_proposals_v1.json").read_text())
+    numbered = {(chunk["accession"], chunk["chunk_index"]): chunk for chunk in backend.chunks
+                if chunk["file_name"] in backend.complete_files}
+    rows = []
+    for qid, question, requested in config["questions"]:
+        evidence = [numbered[accession, number]["chunk_id"]
+                    for accession, numbers in requested.items() for number in numbers]
+        case_id = ev.digest([config["version"], backend.index_digest, question, evidence])
+        rows.append(dict(question_id=qid, question=question, case_id=case_id, evidence=evidence))
+    return config["version"], rows
+
+def valid_passage(backend, row):
+    chunk = backend.resolve_source(row)
+    if (chunk and chunk["file_name"] in backend.complete_files
+            and all(row[k] == chunk[k] for k in ("filing_date", "text"))
+            and row["source_ref"] == f"S{row['rank']}"):
+        return chunk
+    return None
+
+
+def restore_passage_reviews(source, destination, passages, backend):
+    """Restore exact evidence-matched judgments and original audit records."""
+    kind = "passages"
+    archived = inputs(source, kind)
+    evidence = {key(kind, row): row for row in passages}
+    for identity, label in archived.items():
+        row = evidence.get(identity)
+        if (not row or not valid_passage(backend, row)
+                or label.get("source_digest") != fingerprint(kind, row)
+                or label.get("relevance_label") not in {"0", "1", "2"}):
+            raise ValueError(f"Archived judgment does not match active evidence: {identity}")
+    revisions = {}
+    latest = {}
+    for path in sorted((source / "revisions").glob("passages_*.json")):
+        content = path.read_text(encoding="utf-8")
+        record = json.loads(content)
+        after = record["after"]
+        identity = key(kind, after)
+        if (identity not in archived or after["source_digest"] != archived[identity]["source_digest"]
+                or path.stem != f"passages_{ev.digest(record)}"):
+            raise ValueError(f"Invalid archived revision: {path.name}")
+        revisions[path.name] = content
+        if identity not in latest or latest[identity]["at"] < record["at"]:
+            latest[identity] = record
+    if {identity: record["after"] for identity, record in latest.items()} != archived:
+        raise ValueError("Archived revisions do not reproduce the saved judgments.")
+
+    with ev.advisory_lock(destination, ".review.lock"):
+        existing = inputs(destination, kind)
+        additions = {identity: row for identity, row in archived.items() if identity not in existing}
+        for name, content in revisions.items():
+            ev.write_once(destination / "revisions" / name, content)
+        if additions:
+            rows = list((existing | additions).values())
+            fields = list(dict.fromkeys(field for row in rows for field in row))
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=destination,
+                                             delete=False) as stream:
+                tmp = Path(stream.name)
+                writer = csv.DictWriter(stream, fields)
+                writer.writeheader()
+                writer.writerows(rows)
+            os.replace(tmp, destination / "passages.csv")
+    return len(additions)
+
+
+def load_ai_filing_reviews(path, backend, question_rows):
+    """Verify the full AI proposal matrix against the active filing scope."""
+    questions = {row["question_id"]: row["question"] for row in question_rows}
+    rows = ev.review_rows(path)
+    if not rows:
+        return {}
+    expected = {(qid, name) for qid in questions for name in backend.complete_files}
+    identities = {(r["question_id"], r["file_name"]) for r in rows}
+    if identities != expected or len(rows) != len(expected):
+        raise ValueError("The proposed filing matrix does not cover the active scope.")
+    by_question = {}
+    for row in rows:
+        chunk = backend.resolve_source(row)
+        if (not chunk or row["question"] != questions[row["question_id"]]
+                or row["filing_date"] != chunk["filing_date"]
+                or row["classification"] not in {"Relevant", "Not relevant", "Uncertain"}
+                or not row["reasoning"].strip() or not row["supporting_excerpt"]
+                or row["supporting_excerpt"] not in chunk["text"]):
+            raise ValueError("A proposed filing judgment has invalid evidence.")
+        by_question.setdefault(row["question_id"], []).append(row)
+    return by_question

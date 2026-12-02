@@ -14,48 +14,53 @@ An AI assistant that answers plain-English questions about SEC asset-backed secu
 
 ## 🎯 **Project Highlights**
 
-**Example:**
-
-- Collected 122 SEC ABS prospectus filings (form 424H, 2024–2026) from 15 issuers, including Toyota, Ford, Honda, CarMax, American Express, Verizon and Wells Fargo.
+- Collected 122 SEC ABS prospectus records (form 424H, 2024–2026) from 15 issuers, including Toyota, Ford, Honda, CarMax, American Express, Verizon and Wells Fargo.
 - Extracted and cleaned the text with Python, pandas and BeautifulSoup, and built an index with deal name, filing date, filing type and SEC links (metadata matched for 122 of 122 filings).
 - Split the filings into 42,283 chunks and built hybrid search: OpenAI text-embedding-3-small vectors in a FAISS index, combined with TF-IDF keyword scores using Reciprocal Rank Fusion.
 - Generated short answers with [S#] citations using an LLM with strict rules: use only the retrieved passages, cite every claim, and say when the evidence is missing.
-- Built a Streamlit app with a Research Assistant, Prospectus Explorer, Evaluation dashboard and human Evaluation Review workspace.
-- Wrote and verified a 20-question test set with expected issuers, and built a versioned evaluation benchmark with human review.
+- Built a Gradio app with a Research Assistant, Prospectus Explorer, Evaluation dashboard and human Evaluation Review workspace.
+- Wrote a 20-question development bank with expected issuers and built a versioned evaluation benchmark with a human-review workflow.
 
 
 ---
 
-## 👩🏽‍💻 **Setup and Installation**
+## Run the Gradio application
 
-Requirements: Python 3.12 is recommended, along with the team's matching local `data/processed/` artifacts (too large for GitHub; ask the team for a copy).
+Use Python 3.12 in a virtual environment. Run the commands from the cloned repository folder containing `gradio_app.py`.
 
-Streamlit is the primary local application. From the repository root in the VS Code terminal, select your Python environment and run:
+1. Ask the team for its matching `pimco-processed-data.zip` through the team’s data-sharing channel. The supplied archive contains `data/processed/` at its root. In a fresh clone, extract it from the repository root with `python -m zipfile -e pimco-processed-data.zip .`. In an existing workspace, extract into a staging folder and merge the files you need. Back up any local `human/` directories, revision logs, and custom caches before replacing artifacts.
+2. Confirm that `data/processed/` contains `abs_chunks.jsonl.gz`, `abs_openai_semantic.faiss`, and `abs_openai_semantic_state.json` from the same checkpoint. `task2_answers/` and `toyota_true_sale_rag_answer.json` provide saved answers. `evaluation_runs/task2_v1/` provides version-matched evaluation and review inputs. Keep the full bundle, including `abs_index.csv` and the Milestone 2 snapshots, for notebook replay.
+3. Install dependencies and start the local app.
 
 ```bash
 python -m pip install -r requirements.txt
-streamlit run app.py
+python gradio_app.py
 ```
 
-Open the localhost URL shown in the terminal. Restore the team's matching local `data/processed/` artifacts before launch:
+Open `http://127.0.0.1:7860`. Use `--port 7861` if the default port is busy. Gradio is the primary entry point. The legacy Streamlit app remains available at `streamlit run app.py --server.address 127.0.0.1`.
 
-- `abs_chunks.jsonl.gz`, `abs_openai_semantic.faiss`, and `abs_openai_semantic_state.json` for the validated chunk and index mapping.
-- `task2_answers/` and `toyota_true_sale_rag_answer.json` for offline demonstrations and existing answer caches.
-- `evaluation_runs/task2_v1/` for the checkpoint-matched evaluation display.
+### Research Assistant and offline demo
 
-The app opens in **Research Assistant**. Choose a document scope and load an offline Toyota collections, Toyota custody, or cross-filing electronic custody example from the empty workspace or **Saved examples**. Use **View evidence** on any earlier answer to switch the evidence panel to that turn. The original saved wording and citations are preserved. The session log holds independent research questions. Include any needed deal names and facts in each follow-up. **New Conversation** clears the log and selected evidence while retaining the session’s live-attempt count.
+Use **Saved examples** → **Load example**. Each answer shows its original scope. Use **Answer to inspect** to revisit the original passages for any answer after changing scope. Expand the citation cards for full text and use the SEC filing link to inspect the source.
 
-For an authorized uncached question, privately configure `API_KEY` or `OPENAI_API_KEY` in the ignored `.env` and set `OPENAI_BASE_URL` if required by the approved endpoint. Choose a scope and check **Allow live API calls for this submission** before sending a question with the chat input. Consent resets after each submission. Each uncached attempt can make one query-embedding request and one completion. The limit is three attempts per browser session, and saved answers remain available. The server binds to localhost.
+| Saved example | What to show |
+|---|---|
+| Toyota · Collections timing | Open S1 for the conditions on holding collections until the related Payment Date and the two-business-day fallback. |
+| Toyota · Paper and electronic custody | Open S1 and S4 for the distinction between possession and electronic control. |
+| Cross-filing · Electronic custody | Compare Toyota S1 with AFS S3 or S4. American Express S2 is cited as an evidence limitation. |
+| Toyota · Custodian identity | Show the answer's abstention and open S1/S4 to see what the filing establishes about custody. |
 
-The explorer covers 122 processed filings. Live retrieval covers the 12 fully indexed filings and uses the existing 2,808 vectors without regenerating document embeddings. The partially indexed filing remains visible in the explorer. The evaluation page identifies offline results and reports reviewed scores only when labels are available.
+The transcript keeps multiple independent turns. Include the issuer, transaction and relevant facts in each question. **New conversation** clears the transcript and evidence selection while keeping the session attempt count. **Prospectus Explorer** indexes the metadata for 122 processed records. It identifies 12 fully indexed, one partially indexed, and 109 unindexed records. Research searches the 12 complete filings. The checkpoint contains 2,808 vectors, including 169 from the partial filing, out of 42,283 processed chunks.
 
-For development and evaluation, open `notebooks/btt_ai_fall_studio_pimco_1c.ipynb` in VS Code with the same Python environment. The notebook and Streamlit share retrieval, answer, and cache functions. Gradio remains available as a deprecated fallback. Set `RUN_GRADIO_FALLBACK = True` in its launch cell and run that cell to open it.
+### Live API authorization
 
-Run the unit tests with `python -m unittest discover -s tests -v`.
+Offline mode serves saved examples and matching cached answers. For explicitly approved live use, configure `API_KEY` or `OPENAI_API_KEY` in the ignored `.env` file and set `OPENAI_BASE_URL` for the approved endpoint if applicable. Start with `python gradio_app.py --enable-live-api` and check **Authorize live API calls for this submission** before a deliberate submission. The app permits three uncached attempts per browser session, with up to one query embedding and one completion each and retries disabled. Cached results reuse the existing index and do not consume attempts. The server binds to loopback and uses no sharing link.
 
-On Windows, use Python 3.12; Python 3.14 has caused errors. `prospectus_evaluation.py` uses `fcntl`, which is Mac/Linux only. When unzipping from GitHub, Windows may create a nested folder with the same name; run commands from the folder containing `app.py`.
+### Tests and handoff
 
----
+Run `python -m unittest discover -s tests -v` from the repository root. The Gradio integration tests use the matching local bundle and write disposable review fixtures in a temporary directory. Use the notebook for extraction, retrieval comparison and benchmark replay. Keep the existing live flags off for offline replay. Install the app dependencies and `ipykernel` in the selected Python environment before opening the notebook.
+
+The [readiness report](docs/READINESS.md) records the repository audit, milestone checklist, demo screenshots, and remaining owners and approvals. The main open items are the remaining 61 primary passage decisions, filing truth, independent held-out validation, and advisor decisions on the corpus and ticker requirements.
 
 ## 🏗️ **Project Overview**
 
@@ -115,7 +120,7 @@ Broad terms match nearly every filing, and the exact phrase matches none, becaus
 
 ## 📈 **Results & Key Findings**
 
-Search method comparison (pilot questions):
+Historical search comparisons on pilot questions:
 
 | Method            | Result                   |
 |------------------|---------------|
@@ -146,14 +151,9 @@ Search method comparison (pilot questions):
 
 ---
 
-## 📝 **License**
+## License
 
-Specify how your project can be used by others. Choose an appropriate license and link it here (e.g., MIT, Apache 2.0). Make sure your Challenge Advisor approves of the selected license type. 
-
-**Example:**
-This project is licensed under the MIT License.
-
----
+Project licensing is pending advisor approval.
 
 ## 📄 **References**
 
@@ -167,11 +167,11 @@ This project is licensed under the MIT License.
 
 ## 🙏 **Acknowledgements**
 
-Thank you to our Challenge Advisor Ji Zhang and the PIMCO team, our AI Studio Coach Darshan Ugale, and the Break Through Tech AI Program for their guidance and support.
+Thank you to our Challenge Advisor Alex Zhang and the PIMCO team, our AI Studio Coach Darshan Ugale, and the Break Through Tech AI Program for their guidance and support.
 
 ## Benchmark and human review
 
-Run the notebook through **Versioned benchmark and answer review** with the saved artifacts in place. The default run requires no API calls. It exports a content-versioned folder under `data/processed/evaluation_runs/` with `summary.json`, retrieval metrics, the original 31 passages with source metadata, a separate q18 candidate review, answer review and evidence plans, historical answer checks, weaknesses, and accession collision evidence. See [Milestone 2 evaluation summary](eval/MILESTONE2_EVALUATION.md) for interpretation.
+Run the notebook through **Versioned benchmark and answer review** with the saved artifacts in place. The default run requires no API calls. It exports a content-versioned folder under `data/processed/evaluation_runs/` with `summary.json`, retrieval metrics, the original 31 passages with source metadata, a separate q18 candidate review, answer review and evidence plans, historical answer checks, weaknesses, and accession collision evidence. See the [readiness report](docs/READINESS.md) for interpretation.
 
 - In `summary.json`, find `passage_label_key` and `q18_label_key`. Copy `passage_review.csv` and `q18_after_review.csv` to `data/processed/evaluation_runs/human/passages_<key>.csv` using their respective keys. Fill `relevance_label` with 0 (irrelevant), 1 (partially relevant), or 2 (directly relevant). Enter optional `review_notes`, keeping the question ID, rank, and chunk ID. Rerun the export cell to incorporate the labels. Strict Precision@5 counts label 2 and requires five unique, valid labeled ranks. The original issuer-deduplicated lists can contain fewer than five indexed issuers.
 - After authorized generation, copy or append the `ready_for_review` rows from `answer_review.csv` to `data/processed/evaluation_runs/human/answers.csv`. Keep `question_id` and `case_id`. Use `PASS`, `PARTIAL`, `FAIL`, or `NA` on each rubric dimension. In notes, identify unsupported claims, missing facts, and citations without supporting text. Keep `NA` for dimensions that genuinely do not apply. For q19, assess whether the answer explains the evidence limits and avoids a corpus-wide negative claim.
@@ -198,8 +198,6 @@ The challenge brief calls for a Milestone 3 benchmark evaluation and describes s
 
 ### Milestone 3 Task 2 scoped benchmark
 
-Run **Milestone 3 Task 2 — Scoped benchmark** after the existing evaluation cells. The notebook prints the latest immutable run folder under `data/processed/evaluation_runs/task2_v1/<index>/`. [Task 2 report](eval/MILESTONE3_TASK2_REPORT.md)
-
 - Copy `passages.csv` into the sibling `human/passages.csv` input. Start with the first five `primary=True` rows for each positive question. Use 2 for directly relevant, 1 for partial, and 0 for irrelevant. Preserve question ID, method, rank, and chunk ID. Label alternate true-sale rankings if comparing variants.
 - Use `candidate_evidence.csv` to inspect draft source proposals. For the seven unfiltered positive questions, copy `filing_truth.csv` to `human/filing_truth.csv`. Enter semicolon-separated verified filenames and set `complete_verified=yes` only after checking the complete 12-filing scope. Targeted-filing searches and q19 are excluded from filing discovery metrics.
 - After authorized generation, copy or append ready answer rows to `human/answers.csv`. Use `PASS`, `PARTIAL`, `FAIL`, or `NA` with notes for factual correctness, evidence relevance, claim-level citation support, completeness, handling uncertainty, and abstention. Rerun the Task 2 export cell to recalculate scores.
@@ -213,12 +211,26 @@ run_task2_semantic(approved=True, question_ids=("s01", "s02", "s07"), max_calls=
 run_task2_answers(approved=True, question_ids=("q17", "q18", "q19"), max_calls=3)
 ```
 
-### Evaluation Review in Streamlit
+### Evaluation Review in Gradio
 
-Open **Evaluation Review** from the app navigation. **Passages** starts with 75 primary top-five rows. Switch to **All methods and ranks** to compare alternate runs. **Filing relevance** displays proposals and retrieved excerpts. Select only filings you have verified, and mark the set complete after checking the full indexed scope. **Answers** shows exact generated cases when a notebook export makes them available. **Held-out proposals** requires approval of each question and its candidate evidence before exporting an approved set. **Results** shows denominators by method and can recalculate a versioned evaluation export.
+Open **Evaluation** for development coverage, per-method retrieval metrics, human answer-review counts, and AI passage scores. The denominators describe the reviewed subset. Open **Evaluation Review** to use these workflows.
 
-Saving writes to the benchmark and index-specific `human/` inputs. Revising a judgment requires confirmation, saves an audit receipt under `human/revisions/`, and rejects a stale evidence version or a conflicting update. The page makes no API requests. After explicit approval, use the existing notebook generation and export functions described above. Keep held-out approvals and results separate from the development benchmark. The approved held-out manifest is a preparation artifact. Held-out retrieval and scoring remain pending.
+- **Primary passages** and **All passages** show source text and allow relevance ratings of 0, 1 or 2.
+- **Independent AI passage review** shows the new proposal beside the saved human and earlier AI ratings. **AI suggestions** retains the earlier review. Both show score, confidence, rationale and supporting excerpts when available. Explicitly accept or override the recommendation to save a human judgment.
+- **Filing relevance** shows the [independent proposals](eval/independent_ai_filing_reviews.csv) and allows evidence inspection and verification across the complete indexed scope. Mark the filing set complete after reviewing all relevant candidates.
+- **Answer quality** opens generated answers and citation evidence when available. Record each rubric dimension.
+- **Held-out proposals** allows independent review and approval before exporting the proposal set. Approval alone does not establish benchmark performance.
 
-After all held-out proposals are independently approved, export the manifest from **Evaluation Review**. With explicit API approval, the notebook's `run_heldout_semantic(manifest_path, approved=True, question_ids=("h01", "h02", "h03"), max_calls=3)` writes semantic results to a separate directory for that approved manifest. No held-out results exist yet.
+Use **Save judgment** to update the existing benchmark's `human/` CSVs and revision history. Confirm edits to existing judgments. Use **Reload review item** if another reviewer saved a change. **Recalculate and export metrics** writes a versioned run beside the original. Run the versioned notebook benchmark for the historical comparisons and provider-approved evaluation batches. Coordinate changes to the shared evidence keys, index identity, and review formats with teammates before merging.
 
-**AI Evaluation** within **Evaluation Review** displays the separate offline AI judgments in `eval/ai_passage_reviews.csv`. Filter by confidence or review recommendation, inspect the excerpt and original passage, and explicitly accept or override each suggestion. Only saved human decisions enter the human review inputs and metrics.
+
+### 90-second offline walkthrough
+
+| Time | Presenter action |
+|---|---|
+| 0–12 seconds | Open Research Assistant and point to the 12 fully indexed filings out of 122 processed records. |
+| 12–47 seconds | Load **Toyota · Collections timing**. Open S1 and show the conditions for holding collections until the related Payment Date and the two-business-day fallback. |
+| 47–67 seconds | Load **Cross-filing · Electronic custody**. Compare Toyota S1 and AFS S3, then reselect the earlier Toyota answer to show its preserved evidence. |
+| 67–90 seconds | Load **Toyota · Custodian identity** and show where the saved answer stops at the available evidence. Keep the paper/electronic custody example available for questions. |
+
+Use the [screenshots in the readiness report](docs/READINESS.md#a-gradio-migration) if the local browser is unavailable during the presentation.

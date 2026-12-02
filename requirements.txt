@@ -1,5 +1,6 @@
 beautifulsoup4
 faiss-cpu
+# Primary local UI
 gradio==6.32.0
 numpy
 openai
@@ -9,4 +10,5 @@ scikit-learn
 tiktoken
 tqdm
 
+# Legacy fallback
 streamlit>=1.51,<2

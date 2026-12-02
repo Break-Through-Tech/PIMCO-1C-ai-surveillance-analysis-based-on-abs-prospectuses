@@ -1,6 +1,6 @@
 """Offline benchmark replay and opt-in answer review for the notebook."""
 import csv
-import fcntl
+import os
 import hashlib
 import json
 import re
@@ -42,8 +42,17 @@ def true_sale_order(question, file_name, hybrid_ids, vectorizer, matrix, eligibl
 def advisory_lock(directory, name):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    with (directory / name).open("a") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
+    with (directory / name).open("a+b") as stream:
+        if os.name == "nt":
+            import msvcrt
+
+            # Windows locks a byte range at the current position, even beyond EOF.
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(stream, fcntl.LOCK_EX)
         yield
 
 
