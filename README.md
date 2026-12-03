@@ -132,11 +132,27 @@ Historical search comparisons on pilot questions:
 
 **20-question benchmark:** 8 of 20 questions could be tested within the 12 indexed filings. For every cross-deal question we could test, at least one expected issuer appeared in the top 5 results. The other 11 questions need issuers that are not yet embedded (e.g. Harley-Davidson, BMW, Verizon, Wells Fargo), and the trick question (student loans) is scored by human review.
 
+**Human-reviewed retrieval (75 passages):** Our team rated the top 5 passages for 15 development questions (within the 12 indexed filings) as 2 = directly relevant, 1 = partially relevant, 0 = irrelevant.
+
+| Metric | Result |
+|---|---|
+| Hit@5 (at least one directly relevant passage in the top 5) | **100%** (15 of 15) |
+| Top-ranked passage directly relevant | **80%** (12 of 15) |
+| Precision@5, strict (score 2 only) | **48%** |
+| Precision@5, lenient (score 1 or 2) | **87%** |
+| Hybrid search (8 cross-deal questions), strict / lenient | 50% / 93% |
+| Keyword-only search (7 single-filing questions), strict / lenient | 46% / 80% |
+
+Most precise: subprime borrowers (5 of 5 directly relevant). Least precise: paper custody and Toyota collections timing (1 of 5 each). Broad questions where most deals qualify are hardest.
+
+**AI judge vs. human review:** An AI rated the same 75 passages. Its Precision@5 (44%) was close to ours (48%), but it matched our exact score only 56% of the time (within one point 91% of the time). AI review is useful for screening, but it does not replace human judgment.
+
 **Key findings:**
 - Combining meaning-based and keyword search worked better than either alone.
 - Strict, citation-first prompting kept answers grounded and honest about missing evidence.
 - Near-identical filings from one issuer can crowd the top results, so results should be grouped by issuer.
 - Table-of-contents text can outrank substantive passages and should be down-weighted.
+- Every test question had a directly relevant passage in the top 5, but only about half of the top 5 were directly relevant, so analysts should still read the sources.
 
 
 ---
@@ -144,7 +160,7 @@ Historical search comparisons on pilot questions:
 ## 🚀 **Next Steps**
 
 - Embed the remaining 110 filings (budget permitting) and re-run the full 20-question benchmark.
-- Complete the human review of the top-5 passages and generated answers to report final Precision@5, recall and answer-quality scores.
+- Run the official metric export on macOS (Recalculate crashes on Windows with a MemoryError at the `digest()` step), review generated answers, and score an independent held-out question set.
 - Recommendations for PIMCO: use hybrid search for long legal and financial documents, and always show sources with a human reviewer in the loop.
 - With more time: add final 424B prospectuses and more deal types, re-rank results by section, and try a multi-step agent that compares deals and writes summaries.
 - Known limitations: partial document coverage; evaluation questions were written by the team rather than an independent held-out set; the app was built and tested mainly on macOS.
