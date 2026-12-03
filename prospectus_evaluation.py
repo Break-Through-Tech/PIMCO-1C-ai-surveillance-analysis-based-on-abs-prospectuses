@@ -16,7 +16,13 @@ LABELS = ("factual_correctness", "evidence_relevance", "citation_support",
 
 
 def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+    hasher = hashlib.sha256()
+    encoder = json.JSONEncoder(sort_keys=True, default=str)
+
+    for chunk in encoder.iterencode(value):
+        hasher.update(chunk.encode("utf-8"))
+
+    return hasher.hexdigest()
 
 
 def file_digest(path):
