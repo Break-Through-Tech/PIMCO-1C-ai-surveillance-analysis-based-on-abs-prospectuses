@@ -1,6 +1,10 @@
 """Prepare offline evaluation batches or rank a finalized held-out manifest."""
 import argparse
 import json
+import re
+import shutil
+import tempfile
+from zipfile import ZipFile
 from pathlib import Path
 
 import pandas as pd
@@ -20,7 +24,7 @@ def development(backend):
     if not run:
         raise ValueError("Restore the matching development benchmark.")
     index = summary["index"]
-    cases = json.loads((run / "questions.json").read_text())
+    cases = json.loads((run / "questions.json").read_text(encoding="utf-8"))
     answers = ev.review_rows(run / "answers.csv")
     plans = {}
     for row in answers:
@@ -56,7 +60,7 @@ def heldout_directory(backend, manifest):
     """Verify the content-addressed manifest and identify its isolated workspace."""
     manifest = Path(manifest).resolve()
     parent = backend.processed / "evaluation_runs" / "heldout_proposals_v1" / backend.index_digest[:16]
-    payload = json.loads(manifest.read_text())
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
     index = payload["index"]
     if (manifest.parent != parent.resolve() or manifest.name != f"approved_{ev.digest(payload)[:16]}.json"
             or payload["version"] != "heldout_proposals_v1"
@@ -104,11 +108,34 @@ def rank_heldout(backend, manifest, *, approved=False, question_ids=()):
                                 comparisons, answer_rows, backend.complete_files)
 
 
+def import_passage_reviews(source, backend, run):
+    """Import an archived human directory or the documented teammate ZIP layout."""
+    passages = ev.review_rows(run / "passages.csv")
+    destination = run.parent / "human"
+    if source.is_dir():
+        return review.restore_passage_reviews(
+            source, destination, passages, backend, reject_conflicts=True)
+
+    with tempfile.TemporaryDirectory() as temp, ZipFile(source) as archive:
+        staging = Path(temp)
+        names = [name for name in archive.namelist() if name == "human/passages.csv"
+                 or re.fullmatch(r"human/revisions/passages_[0-9a-f]{64}\.json", name)]
+        if "human/passages.csv" not in names or len(set(names)) != len(names):
+            raise ValueError("The archive must contain one human/passages.csv and unique revision files.")
+        for name in names:
+            target = staging / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(name) as stream, target.open("xb") as output:
+                shutil.copyfileobj(stream, output)
+        return review.restore_passage_reviews(
+            staging / "human", destination, passages, backend, reject_conflicts=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--heldout-manifest", type=Path)
-    mode.add_argument("--restore-passage-reviews", type=Path, help="Archived human directory with original revisions.")
+    mode.add_argument("--restore-passage-reviews", type=Path, help="Archived human directory or ZIP with original revisions.")
     parser.add_argument("--answer-ids", nargs="+", default=(), help="Up to three approved held-out completions.")
     parser.add_argument("--authorize-live-api", action="store_true")
     args = parser.parse_args()
@@ -125,8 +152,7 @@ def main():
         if not run:
             parser.error("Restore the matching development benchmark first.")
         human = directory / "human"
-        count = review.restore_passage_reviews(args.restore_passage_reviews, human,
-                                               ev.review_rows(run / "passages.csv"), backend)
+        count = import_passage_reviews(args.restore_passage_reviews, backend, run)
         with ev.advisory_lock(human, ".review.lock"):
             exported, _ = review.export_review(run, summary, backend.complete_files)
         print(f"Restored {count} previously absent judgments. Exported {exported.relative_to(ROOT)}.")

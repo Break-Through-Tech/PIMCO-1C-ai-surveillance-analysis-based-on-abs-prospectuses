@@ -6,7 +6,7 @@ import prospectus_evaluation as ev
 
 
 def load_cases(path, questions, target_file, gold):
-    config = json.loads(Path(path).read_text())
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
     original = {row["id"]: row for row in questions}
     cases = []
     for qid in config["original_ids"]:
@@ -161,7 +161,7 @@ def run_semantic_plan(cases, index_id, directory, retrieve, lookup, complete_fil
         target = Path(directory) / f"{qid}_{ev.digest(plan)[:20]}.json"
         with ev.advisory_lock(target.parent, ".semantic_requests.lock"):
             if target.exists():
-                payload = json.loads(target.read_text())
+                payload = json.loads(target.read_text(encoding="utf-8"))
                 if payload["plan"] != plan:
                     raise ValueError(f"Semantic snapshot identity changed: {qid}")
                 _check_rows(payload["hits"], lookup, {case["file"]} if case["file"] else complete_files)
@@ -186,7 +186,7 @@ def semantic_snapshots(cases, index_id, directory, lookup, complete_files):
         target = Path(directory) / f"{qid}_{ev.digest(plan)[:20]}.json"
         if not target.exists():
             continue
-        payload = json.loads(target.read_text())
+        payload = json.loads(target.read_text(encoding="utf-8"))
         if payload["plan"] != plan:
             raise ValueError(f"Semantic snapshot identity changed: {qid}")
         _check_rows(payload["hits"], lookup, {case["file"]} if case["file"] else complete_files)

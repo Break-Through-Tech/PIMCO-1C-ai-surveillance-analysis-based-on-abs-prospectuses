@@ -1,8 +1,8 @@
 # ABS Surveillance migration and readiness report
 
-Updated December 2, 2026
+Updated December 3, 2026
 
-The Gradio application is ready for the four saved offline demos. The development benchmark has rankings for 16 questions and 75 AI passage suggestions. The validated recovery restored 22 authentic judgments, including 14 of 75 primary passages. The workspace has zero complete filing truth sets and zero generated benchmark answers. Independent held-out accuracy and live endpoint behavior remain open.
+The Gradio application is ready for the four saved offline demos. The development benchmark has rankings for 16 questions and 75 AI passage suggestions. The consolidated review contains 83 human judgments, including all 75 primary passages. The workspace has zero complete filing truth sets and zero generated benchmark answers. Independent held-out accuracy and live endpoint behavior remain open.
 
 ## A. Gradio migration
 
@@ -37,7 +37,7 @@ New files are `gradio_app.py`, `gradio_review.py`, `tests/test_gradio_app.py`, `
 | Citations and abstention | WORKING | Four saved demos had resolved citation IDs and correct source mappings. Toyota S1 establishes conditional Payment Date timing and a two-business-day fallback. The custodian identity demo abstains on the exact name and address. The saved cross-filing S3 date was corrected against its source. | Historical samples establish demo behavior. General factual accuracy still requires independent review. | P1 |
 | Offline examples and cache | WORKING | All four requested demos loaded in Chrome. Exact-scope cache integration test reused a result at the session cap with zero retrieval calls. Offline misses return a safe error. | Availability of cached custom questions depends on the restored cache and exact request identity. | P2 |
 | Development benchmark | PARTIALLY WORKING | The broad question bank has 20 rows. The current scoped export ranks 16/16 development cases, including 15 positive cases and q19 abstention. It contains 224 passage rows across four methods. | Only q17 and q18 have existing gold in the scoped rank-comparison table. Other overlap figures use candidate proposals. s07 has 0/1 candidate matches in the top eight. | P1 |
-| Human retrieval and filing truth | PARTIALLY WORKING | 14/75 authenticated primary ratings and 0/7 verified complete filing sets. Primary Precision@5 is 30.0% and Evidence Hit Rate@5 is 100.0%, both over two fully reviewed questions. | Review 61 primary passages and verify seven full filing sets. Filing hit and recall are pending. | P1 |
+| Human retrieval and filing truth | PARTIALLY WORKING | 75/75 primary ratings and 0/7 verified complete filing sets. Primary Precision@5 is 36/75 (48.0%) and Evidence Hit Rate@5 is 15/15 (100.0%). | Resolve q01 rank 2 and verify seven full filing sets. Filing hit and recall are pending. | P1 |
 | AI passage suggestions | WORKING | `eval/ai_passage_reviews.csv` joined one-to-one to all 75 positive primary top-five rows by exact evidence identity. The mean AI Precision@5 was 52% over 15 questions, counting only score 2 as directly relevant. Source excerpts matched and 19 items were flagged for review. | AI results describe passage relevance. Independent correctness needs human judgment. | P1 |
 | Answer quality benchmark | PARTIALLY WORKING | 16 ready-to-run plans, 0 generated Task 2 answers and 0 scored dimensions. The five historical manual pilot reviews remain in `task2_answers/task2_manual_evaluation.csv`. | No new approved completions or human answer review of the scoped benchmark. Historical pilot scores are preliminary. | P1 |
 | Independent held-out evaluation | MISSING | Fifteen team-authored proposals are present. Separate approval, frozen-manifest TF-IDF ranking, passage/filing/answer review and metric export passed an isolated fixture test. Export refused an unapproved set in Chrome. | Independent approval, an untouched evaluation run and scored results are outstanding. | P1 |
@@ -96,7 +96,7 @@ If teammates are working on Tasks 3 or 4, coordinate `task2_v1` question IDs, ch
 | Check | Result |
 |---|---|
 | Original automated suite | 17 passed. |
-| Final automated suite | 29 passed, 0 failed. Added regressions cover exact recovery, batch planning, filing review gates and isolated held-out scoring and answer preparation. |
+| Final automated suite | 35 passed, 0 failed on macOS with Python 3.12. Tests cover ZIP recovery, conflict preservation, streaming export compatibility, filing review gates, and isolated held-out evaluation. |
 | macOS Chrome | Passed at 1440 × 1000 and 1200 × 900. All four demos, status filtering, research handoff, prior evidence after scope change, reset, offline misses, SEC cite targets, review navigation, the 12-filing checklist and unapproved held-out export rejection were checked. A separate temporary browser run verified the 14/75 state, guarded AI acceptance, override, reload and metric export. No JavaScript exceptions. |
 | Notebook replay | All offline code cells ran through raw HTML preprocessing, saved retrieval replay and benchmark export in a disposable clone. The Task 2 export reproduced the same identifier and all 16 ranked cases. The dependency-install cell was skipped because dependencies were already installed. |
 | Offline data and demos | Validated ZIP core files, all 42,283 chunks and all 224 scoped replay passages. Four requested saved answers displayed and their key passages were inspected. |
@@ -121,8 +121,29 @@ If teammates are working on Tasks 3 or 4, coordinate `task2_v1` question IDs, ch
 - **Ticker requirement.** The milestone names ticker in its index-table fields. The current index has deal/entity name, CIK, accession, date, primary-document name and SEC URL. Ask whether the expected ticker identifies the sponsor, depositor, issuer or traded security. If required, add a separately sourced mapping keyed by the confirmed role and stable identifier, with provenance, verification date and explicit missing values. Preserve existing chunk identity.
 - **Bridgecrest records.** The January 14, 2026 records share accession `0001104659-26-003790`, primary document `tm2533696d1_424h.htm` and exact HTML bytes. Their paths use different CIKs. The cover identifies the trust, CIK `0002101434`, as issuing entity and Bridgecrest Auto Funding LLC, CIK `0001974820`, as depositor. These are distinct entity records for one source document. Ask the advisor to confirm a document-centric index with both roles retained before deduplicating future embeddings or changing coverage counts.
 
-The [Task 2 evaluation report](../eval/MILESTONE3_TASK2_REPORT.md) records the archived source commit, immutable exports, pending review items, exact cache checks, batches awaiting authorization and the held-out workflow.
+The [README benchmark workflow](../README.md#milestone-3-task-2-scoped-benchmark) records the restoration command, review steps and pending authorization.
 
 ## I. Independent AI retrieval evaluation
 
-The full development review now has 75 independent AI passage proposals and 84 filing decisions across seven questions and all 12 indexed filings. The AI results are 44.0% passage Precision@5 and 73.3% evidence hit rate across 15 questions. Filing hit rate is 83.3% and macro recall is 58.8% across six complete positive proposals. q01 remains uncertain. The human-reviewed progress remains 14/75 primary passages and 0/7 complete filing sets. The local suite passed all 32 tests, and Chrome verified the independent review controls. [Review results, evidence and approval steps](../eval/INDEPENDENT_RETRIEVAL_REVIEW.md)
+The full development review now has 75 independent AI passage proposals and 84 filing decisions across seven questions and all 12 indexed filings. The AI results are 44.0% passage Precision@5 and 73.3% evidence hit rate across 15 questions. Filing hit rate is 83.3% and macro recall is 58.8% across six complete positive proposals. q01 remains uncertain. The consolidated human progress is 75/75 primary passages and 0/7 complete filing sets. Chrome previously verified the independent review controls. [Review results, evidence and approval steps](../eval/INDEPENDENT_RETRIEVAL_REVIEW.md)
+
+
+## J. Final validation and reproduction
+
+The canonical Gradio review inputs are under `data/processed/evaluation_runs/task2_v1/bf9dbb9fd27a5681/human/`. The teammate archive `eval/saivya_ratings_75.zip.zip` carries 83 human rows and 84 original revision records. All 22 overlapping rows matched the live CSV exactly. The import added 61 rows, checked the question/method/rank/chunk key and source fingerprint against the active evidence, and preserved the original history. A repeat import added zero rows. The clean-workspace test regenerated `run_4145a75b48b01a2d` and matched every exported file byte-for-byte to `eval/pimco_evaluation_results.zip`. The benchmark uses the 12 complete filings out of 122 processed.
+
+| Human development metric | Recorded result |
+|---|---|
+| Precision@5 | 36/75 = 48.0% across 15 scored questions |
+| Evidence Hit Rate@5 | 15/15 = 100.0% |
+| Filing Hit Rate@5 and Filing Recall@5 | Pending, with 0/7 complete human filing sets |
+| Answer quality | Pending, with 0/16 generated answers |
+| Independent held-out retrieval | Pending, with 0/15 proposals approved |
+
+The recorded q01 rank 2 score of 2 is flagged in Gradio. The American Express passage discusses book-entry investor certificates and definitive paper delivery. If a human changes only this score to 0, Precision@5 would become 35/75 (46.7%) and evidence hit rate would become 14/15 (93.3%). These are conditional figures. All five recorded q14 positives should also be checked alongside the filing review, because the independent review found explicit predominantly prime descriptions in those retrieved passages.
+
+The streaming digest matches the earlier canonical JSON digest. CSV output and the historical answer-plan export now stream serialization instead of building full-size duplicate strings. Existing exports stay immutable. Large parsed input and evidence tables still reside in memory. Evaluation readers explicitly decode UTF-8 for compatibility with Windows default encodings.
+
+See the [final validation workflow](../README.md#final-validation-workflow) for filing adjudication, held-out approval, and API-gated answer review. The independent proposals and synthetic test fixtures do not feed the saved human metric inputs.
+
+Final Chrome validation showed 75/75 ratings, the q01 dispute flag, all seven 12-filing matrices, pending answers, and the 0/15 approval queue. Windows runtime was unavailable. No paid API calls or embedding generation were performed.

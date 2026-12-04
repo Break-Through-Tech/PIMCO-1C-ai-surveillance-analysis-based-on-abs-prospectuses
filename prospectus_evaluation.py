@@ -4,6 +4,7 @@ import os
 import hashlib
 import json
 import re
+import tempfile
 from pathlib import Path
 from contextlib import contextmanager
 from contextlib import nullcontext
@@ -75,13 +76,37 @@ def write_once(path, content):
     return path
 
 
+def write_serialized(path, serialize):
+    """Write large artifacts without materializing a second serialized copy."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        stream = path.open("x", encoding="utf-8", newline="")
+    except FileExistsError:
+        with tempfile.TemporaryFile(mode="w+", encoding="utf-8", newline="") as candidate:
+            serialize(candidate)
+            candidate.flush()
+            candidate.buffer.seek(0)
+            candidate_hash = hashlib.file_digest(candidate.buffer, "sha256").hexdigest()
+        if file_digest(path) != candidate_hash:
+            raise RuntimeError(f"Existing export differs: {path}")
+    else:
+        try:
+            with stream:
+                serialize(stream)
+        except BaseException:
+            path.unlink()
+            raise
+    return path
+
+
 def write_csv(path, rows, fields):
-    import io
-    stream = io.StringIO(newline="")
-    writer = csv.DictWriter(stream, fields, lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(rows)
-    return write_once(path, stream.getvalue())
+    def serialize(stream):
+        writer = csv.DictWriter(stream, fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+    return write_serialized(path, serialize)
 
 
 def review_rows(path):
@@ -269,7 +294,7 @@ def evaluate_answers(plans, metrics, output_dir, generate, *, question_ids=(), m
         guard = advisory_lock(output_dir, ".answer_requests.lock") if qid in requested else nullcontext()
         with guard:
             if path.exists():
-                saved = json.loads(path.read_text())
+                saved = json.loads(path.read_text(encoding="utf-8"))
                 if saved.get("plan") != plan:
                     raise ValueError(f"Answer cache identity mismatch: {qid}")
                 results[qid] = saved["result"]
@@ -401,7 +426,7 @@ def export_benchmark(output_dir, index_id, metrics, reviews, candidates, debug,
                    answer_label_file="human/answers.csv")
     run = root / f"benchmark_{digest([payload, reviews, q18_review, answer_rows, historical])[:16]}"
     write_once(run / "summary.json", json.dumps(payload, indent=2))
-    write_once(run / "answer_plans.json", json.dumps(plans, indent=2))
+    write_serialized(run / "answer_plans.json", lambda stream: json.dump(plans, stream, indent=2))
     for filename, rows in (("retrieval_metrics.csv", metrics), ("passage_review.csv", reviews),
                            ("q18_after_review.csv", q18_review), ("answer_review.csv", answer_rows),
                            ("historical_answers.csv", historical), ("provenance_collisions.csv", collisions),

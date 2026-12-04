@@ -60,7 +60,7 @@ Offline mode serves saved examples and matching cached answers. For explicitly a
 
 Run `python -m unittest discover -s tests -v` from the repository root. The Gradio integration tests use the matching local bundle and write disposable review fixtures in a temporary directory. Use the notebook for extraction, retrieval comparison and benchmark replay. Keep the existing live flags off for offline replay. Install the app dependencies and `ipykernel` in the selected Python environment before opening the notebook.
 
-The [readiness report](docs/READINESS.md) records the repository audit, milestone checklist, demo screenshots, and remaining owners and approvals. The main open items are the remaining 61 primary passage decisions, filing truth, independent held-out validation, and advisor decisions on the corpus and ticker requirements.
+The [readiness report](docs/READINESS.md) records the repository audit, milestone checklist, demo screenshots, and remaining owners and approvals. The main open items are the q01 rank 2 adjudication, filing truth, answer-quality review, independent held-out validation, and advisor decisions on the corpus and ticker requirements.
 
 ## 🏗️ **Project Overview**
 
@@ -138,12 +138,13 @@ Historical search comparisons on pilot questions:
 |---|---|
 | Hit@5 (at least one directly relevant passage in the top 5) | **100%** (15 of 15) |
 | Top-ranked passage directly relevant | **80%** (12 of 15) |
-| Precision@5, strict (score 2 only) | **48%** |
-| Precision@5, lenient (score 1 or 2) | **87%** |
-| Hybrid search (8 cross-deal questions), strict / lenient | 50% / 93% |
-| Keyword-only search (7 single-filing questions), strict / lenient | 46% / 80% |
+| Precision@5, strict (score 2 only) | **48%** (36 of 75) |
+| Precision@5, lenient (score 1 or 2) | **86.7%** (65 of 75) |
+| Cached hybrid primary rankings | 48.6% (17 of 35 across 7 questions) |
+| Cached hybrid true-sale replay primary ranking | 60.0% (3 of 5 on q18) |
+| TF-IDF primary rankings | 45.7% (16 of 35 across 7 questions) |
 
-Most precise: subprime borrowers (5 of 5 directly relevant). Least precise: paper custody and Toyota collections timing (1 of 5 each). Broad questions where most deals qualify are hardest.
+The recorded q01 rank 2 score remains disputed. The excerpt discusses paper investor certificates. See [final validation](docs/READINESS.md#j-final-validation-and-reproduction) for the unresolved decision and its effect on the reported scores. Each method was scored on the questions where it supplied the primary rankings.
 
 **AI judge vs. human review:** An AI rated the same 75 passages. Its Precision@5 (44%) was close to ours (48%), but it matched our exact score only 56% of the time (within one point 91% of the time). AI review is useful for screening, but it does not replace human judgment.
 
@@ -152,7 +153,7 @@ Most precise: subprime borrowers (5 of 5 directly relevant). Least precise: pape
 - Strict, citation-first prompting kept answers grounded and honest about missing evidence.
 - Near-identical filings from one issuer can crowd the top results, so results should be grouped by issuer.
 - Table-of-contents text can outrank substantive passages and should be down-weighted.
-- Every test question had a directly relevant passage in the top 5, but only about half of the top 5 were directly relevant, so analysts should still read the sources.
+- The saved scores record at least one directly relevant passage for each of 15 scored development questions. Answer accuracy requires separate rubric review.
 
 
 ---
@@ -214,11 +215,19 @@ The challenge brief calls for a Milestone 3 benchmark evaluation and describes s
 
 ### Milestone 3 Task 2 scoped benchmark
 
-- Copy `passages.csv` into the sibling `human/passages.csv` input. Start with the first five `primary=True` rows for each positive question. Use 2 for directly relevant, 1 for partial, and 0 for irrelevant. Preserve question ID, method, rank, and chunk ID. Label alternate true-sale rankings if comparing variants.
+After restoring the matching processed bundle, import the teammate’s complete review archive. This command verifies the evidence identities and original revisions and refuses conflicting local ratings.
+
+```bash
+python prepare_evaluation.py --restore-passage-reviews eval/saivya_ratings_75.zip.zip
+```
+
+A clean restored workspace reproduces `run_4145a75b48b01a2d` under `data/processed/evaluation_runs/task2_v1/bf9dbb9fd27a5681/`. Restart Gradio or refresh saved metrics. The original run and subsequent exports remain available.
+
+- Use **Evaluation Review** to revise individual decisions and retain their original revision history. Preserve question ID, method, rank, and chunk ID.
 - Use `candidate_evidence.csv` to inspect draft source proposals. For the seven unfiltered positive questions, copy `filing_truth.csv` to `human/filing_truth.csv`. Enter semicolon-separated verified filenames and set `complete_verified=yes` only after checking the complete 12-filing scope. Targeted-filing searches and q19 are excluded from filing discovery metrics.
 - After authorized generation, copy or append ready answer rows to `human/answers.csv`. Use `PASS`, `PARTIAL`, `FAIL`, or `NA` with notes for factual correctness, evidence relevance, claim-level citation support, completeness, handling uncertainty, and abstention. Rerun the Task 2 export cell to recalculate scores.
 
-With explicit approval, use batches of up to three. The eight uncached semantic cases are q19 and s01–s07. Existing hybrid snapshots remain a separate baseline. A semantic batch does not generate answers.
+With explicit approval, use batches of up to three. Run `python prepare_evaluation.py` to check exact cache identities and list pending batches. Existing hybrid snapshots remain a separate baseline. A semantic batch does not generate answers.
 
 ```python
 run_task2_semantic(approved=True, question_ids=("s01", "s02", "s07"), max_calls=3)
@@ -250,3 +259,11 @@ Use **Save judgment** to update the existing benchmark's `human/` CSVs and revis
 | 67–90 seconds | Load **Toyota · Custodian identity** and show where the saved answer stops at the available evidence. Keep the paper/electronic custody example available for questions. |
 
 Use the [screenshots in the readiness report](docs/READINESS.md#a-gradio-migration) if the local browser is unavailable during the presentation.
+
+
+### Final validation workflow
+
+- In **Independent AI passage review**, open q01 rank 2, inspect the original evidence, and explicitly save any correction. Recalculate and export after adjudication.
+- In **Filing relevance**, inspect all 12 filings for each of the seven questions. Copy the AI shortlist as a starting point, then edit it and verify the complete set. Resolve whether q01 requires proof of current physical custody and distinguish q14 deal collateral from sponsor-wide portfolio figures.
+- Have a separate reviewer inspect the 15 **Held-out proposals**. After independent support has been confirmed for each, export the frozen manifest. Run `python prepare_evaluation.py --heldout-manifest <approved-manifest>` for the offline baseline, then `python gradio_app.py --heldout-manifest <approved-manifest>` for separate review and metric export. Keep the held-out questions and evidence frozen once scoring begins.
+- Obtain approval before generating new benchmark answers or semantic snapshots. Review ready answers for factual correctness, evidence relevance, citation support, completeness, uncertainty and abstention. Missing review results remain pending.

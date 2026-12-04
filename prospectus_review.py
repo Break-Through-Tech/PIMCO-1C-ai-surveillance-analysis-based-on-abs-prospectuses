@@ -29,7 +29,7 @@ def latest_run(directory, index_digest):
     for path in sorted(directory.glob("run_*/summary.json"),
                        key=lambda p: p.stat().st_mtime_ns, reverse=True):
         try:
-            summary = json.loads(path.read_text())
+            summary = json.loads(path.read_text(encoding="utf-8"))
             if (summary["index"]["faiss_sha256"] == index_digest
                     and all((path.parent / name).is_file() for name in required)):
                 return path.parent, summary
@@ -124,7 +124,7 @@ def check_input_versions(directory, kind, rows):
 
 
 def export_review(run, summary, complete_files):
-    cases = json.loads((run / "questions.json").read_text())
+    cases = json.loads((run / "questions.json").read_text(encoding="utf-8"))
     passages = ev.review_rows(run / "passages.csv")
     answers = ev.review_rows(run / "answers.csv")
     human = run.parent / "human"
@@ -193,7 +193,7 @@ def ai_precision(suggestions):
     ])
 
 def proposal_rows(backend):
-    config = json.loads((backend.root / "eval" / "heldout_proposals_v1.json").read_text())
+    config = json.loads((backend.root / "eval" / "heldout_proposals_v1.json").read_text(encoding="utf-8"))
     numbered = {(chunk["accession"], chunk["chunk_index"]): chunk for chunk in backend.chunks
                 if chunk["file_name"] in backend.complete_files}
     rows = []
@@ -213,7 +213,7 @@ def valid_passage(backend, row):
     return None
 
 
-def restore_passage_reviews(source, destination, passages, backend):
+def restore_passage_reviews(source, destination, passages, backend, *, reject_conflicts=False):
     """Restore exact evidence-matched judgments and original audit records."""
     kind = "passages"
     archived = inputs(source, kind)
@@ -242,6 +242,10 @@ def restore_passage_reviews(source, destination, passages, backend):
 
     with ev.advisory_lock(destination, ".review.lock"):
         existing = inputs(destination, kind)
+        conflicts = [identity for identity, row in archived.items()
+                     if identity in existing and existing[identity] != row]
+        if reject_conflicts and conflicts:
+            raise ValueError(f"Conflicting existing judgments require review: {conflicts}")
         additions = {identity: row for identity, row in archived.items() if identity not in existing}
         for name, content in revisions.items():
             ev.write_once(destination / "revisions" / name, content)

@@ -185,7 +185,8 @@ def dashboard(workspace):
             scores = [float(row[metric]) for row in selected if row.get(metric)]
             value = f"{sum(scores) / len(scores):.1%}" if scores else "Pending"
             by_method.append([method, metric.replace("_", " ").replace("at 5", "@5"), len(scores), value])
-    dimensions = [[name.replace("_", " ").capitalize(), r["n"], r["PASS"], r["PARTIAL"], r["FAIL"]]
+    dimensions = [[name.replace("_", " ").capitalize(), r["n"],
+                   *([r["PASS"], r["PARTIAL"], r["FAIL"]] if r["n"] else ["Pending", "—", "—"])]
                   for name, r in summary["answer_scores"].items()]
     ranks = [[r["question_id"], r["method"], r["evidence_status"], r["matched_at_8"], r["candidate_count"]]
              for r in ev.review_rows(run / "rank_comparison.csv")]
@@ -206,6 +207,13 @@ def dashboard(workspace):
         f"**{len(ready)} / {len(answers)}** answers generated · **{rated}** fully human-rated. "
         + ("" if workspace.heldout else f"q19 abstention review: {summary['abstention_reviews'].get('q19') or 'pending'}.")
     )
+    if not workspace.heldout:
+        saved = review.inputs(workspace.human_dir("passages"), "passages")
+        disputed = next((r for r in passages if r["question_id"] == "q01" and r["primary"] == "True"
+                         and r["rank"] == "2" and r["file_name"].startswith("AMERICAN_EXPRESS_")), None)
+        if disputed and saved.get(review.key("passages", disputed), disputed).get("relevance_label") == "2":
+            coverage += ("\n\n**Human review flag · q01 rank 2.** The recorded score is 2. The excerpt discusses "
+                         "paper investor certificates. Inspect the proposed correction in Independent AI passage review.")
     return coverage, reviewed, dimensions, ranks, ai_rows, ai_note, by_method
 
 
