@@ -17,7 +17,13 @@ from prospectus_backend import MAX_NEW_QUERIES, ProspectusBackend, QueryError, s
 ROOT = Path(__file__).resolve().parent
 ALL = ""
 CSS = """
-.gradio-container { max-width: 1520px !important; margin: auto !important; }
+.gradio-container { width: min(88vw, 1800px) !important; max-width: none !important; margin-inline: auto !important; }
+#research-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  align-items: start;
+}
+#research-grid > div { min-width: 0 !important; }
 #brand { border-bottom: 1px solid var(--border-color-primary); padding: 4px 4px 12px; }
 #brand h1 { font-size: 1.65rem; letter-spacing: -.035em; margin: 0 0 4px; }
 #brand p, .quiet { color: var(--body-text-color-subdued); }
@@ -37,10 +43,15 @@ CSS = """
 #evidence-scroll .passage { margin-block: 7px; padding: 9px 11px; border: 1px solid var(--border-color-primary); border-radius: 6px; }
 #evidence-scroll .cited { border-left: 3px solid #167d7c; }
 #evidence-scroll .additional { border-left: 3px solid var(--border-color-primary); }
-#send { flex-grow: 0; min-width: 90px; align-self: end; }
+#question-row, #example-row, #api-status-row {
+  align-items: end;
+  gap: 8px;
+}
+#api-status-row { align-items: center; }
+#question-row button, #example-row button { flex: 0 0 auto; }
 @media (max-width: 800px) {
-  #research-grid { flex-direction: column; }
-  #research-grid > div { min-width: 0 !important; width: 100%; }
+  .gradio-container { width: 100% !important; }
+  #research-grid { grid-template-columns: minmax(0, 1fr); }
 }
 """
 
@@ -201,7 +212,8 @@ def build_app(backend, *, live_enabled=False, heldout=None):
     choices = sorted((filing_label(backend, file), file) for file in backend.complete_files)
     examples = {example["key"]: example for example in backend.examples()}
     filings = list(backend.files.values())
-    with gr.Blocks(title="ABS Surveillance | Research Assistant", analytics_enabled=False) as app:
+    with gr.Blocks(title="ABS Surveillance | Research Assistant", analytics_enabled=False,
+                   fill_width=True) as app:
         gr.Markdown(
             f"# ABS Surveillance\nSEC prospectus research · Break Through Tech AI Studio × PIMCO  \n"
             f"**{len(filings)} processed** · **{coverage['Fully indexed']} fully indexed** · "
@@ -218,20 +230,22 @@ def build_app(backend, *, live_enabled=False, heldout=None):
                                             label="Document scope", interactive=True)
                         metadata = gr.HTML(visible=False)
                         gr.Markdown("#### Conversation")
-                        chat = gr.Chatbot(label="Conversation", show_label=False, height=385, layout="bubble",
+                        chat = gr.Chatbot(label="Conversation", show_label=False, height=280, layout="bubble",
                                           buttons=["copy"], feedback_options=(), allow_tags=False,
                                           allow_file_downloads=False,
                                           placeholder="Select a saved example or ask a prospectus question.")
-                        with gr.Row():
+                        with gr.Row(elem_id="question-row"):
                             question = gr.Textbox(label="Research question", placeholder="Ask about an SEC prospectus",
-                                                  lines=1, scale=8)
-                            submit = gr.Button("Ask", variant="primary", elem_id="send")
-                        live = gr.Checkbox(label="Authorize live API calls for this submission", visible=live_enabled)
-                        attempts = gr.Markdown(f"{MAX_NEW_QUERIES} live attempts available this session."
-                                               if live_enabled else "Offline mode · Saved and cached answers")
-                        with gr.Row():
+                                                  lines=1, scale=8, min_width=170)
+                            submit = gr.Button("Ask", variant="primary", elem_id="send", min_width=88)
+                        with gr.Row(elem_id="api-status-row"):
+                            live = gr.Checkbox(label="Authorize live API calls for this submission",
+                                               visible=live_enabled, min_width=250)
+                            attempts = gr.Markdown(f"{MAX_NEW_QUERIES} live attempts available this session."
+                                                   if live_enabled else "Offline mode · Saved and cached answers")
+                        with gr.Row(elem_id="example-row"):
                             example = gr.Dropdown([(e["label"], k) for k, e in examples.items()],
-                                                  label="Saved examples", interactive=True)
+                                                  label="Saved examples", interactive=True, min_width=170)
                             load = gr.Button("Load example", size="sm")
                             reset = gr.Button("New conversation", size="sm")
                         status = gr.Markdown()

@@ -60,7 +60,7 @@ Offline mode serves saved examples and matching cached answers. For explicitly a
 
 Run `python -m unittest discover -s tests -v` from the repository root. The Gradio integration tests use the matching local bundle and write disposable review fixtures in a temporary directory. Use the notebook for extraction, retrieval comparison and benchmark replay. Keep the existing live flags off for offline replay. Install the app dependencies and `ipykernel` in the selected Python environment before opening the notebook.
 
-The [readiness report](docs/READINESS.md) records the repository audit, milestone checklist, demo screenshots, and remaining owners and approvals. The main open items are the q01 rank 2 adjudication, filing truth, answer-quality review, independent held-out validation, and advisor decisions on the corpus and ticker requirements.
+The [readiness report](docs/READINESS.md) records the repository audit, milestone checklist, demo screenshots, and remaining owners and approvals. The main open items are the q14 and s06 adjudications, the unresolved q01 filing set, answer-quality review, independent held-out validation, and advisor decisions on the corpus and ticker requirements.
 
 ## 🏗️ **Project Overview**
 
@@ -136,24 +136,24 @@ Historical search comparisons on pilot questions:
 
 | Metric | Result |
 |---|---|
-| Hit@5 (at least one directly relevant passage in the top 5) | **100%** (15 of 15) |
+| Hit@5 (at least one directly relevant passage in the top 5) | **93.3%** (14 of 15) |
 | Top-ranked passage directly relevant | **80%** (12 of 15) |
-| Precision@5, strict (score 2 only) | **48%** (36 of 75) |
-| Precision@5, lenient (score 1 or 2) | **86.7%** (65 of 75) |
-| Cached hybrid primary rankings | 48.6% (17 of 35 across 7 questions) |
+| Precision@5, strict (score 2 only) | **46.7%** (35 of 75) |
+| Precision@5, lenient (score 1 or 2) | **85.3%** (64 of 75) |
+| Cached hybrid primary rankings | 45.7% (16 of 35 across 7 questions) |
 | Cached hybrid true-sale replay primary ranking | 60.0% (3 of 5 on q18) |
 | TF-IDF primary rankings | 45.7% (16 of 35 across 7 questions) |
 
-The recorded q01 rank 2 score remains disputed. The excerpt discusses paper investor certificates. See [final validation](docs/READINESS.md#j-final-validation-and-reproduction) for the unresolved decision and its effect on the reported scores. Each method was scored on the questions where it supplied the primary rankings.
+The current export is `run_9b9f05e6e3fed39c`. Six complete filing sets give Filing Hit@5 of **5/6 (83.3%)** and macro Filing Recall@5 of **58.8%** over those six questions. The q01 passage correction is already recorded. The q01 filing set is intentionally incomplete. q14 and s06 passage ratings await adjudication. Method rows use different question subsets. The [submission audit](docs/READINESS.md#k-submission-audit) gives a matched comparison.
 
-**AI judge vs. human review:** An AI rated the same 75 passages. Its Precision@5 (44%) was close to ours (48%), but it matched our exact score only 56% of the time (within one point 91% of the time). AI review is useful for screening, but it does not replace human judgment.
+The five earlier demonstration answer reviews used separate saved examples. The current development benchmark has 16 prepared answer cases and zero generated or reviewed answers.
 
 **Key findings:**
 - Combining meaning-based and keyword search worked better than either alone.
 - Strict, citation-first prompting kept answers grounded and honest about missing evidence.
 - Near-identical filings from one issuer can crowd the top results, so results should be grouped by issuer.
 - Table-of-contents text can outrank substantive passages and should be down-weighted.
-- The saved scores record at least one directly relevant passage for each of 15 scored development questions. Answer accuracy requires separate rubric review.
+- The saved scores record at least one directly relevant passage for 14 of 15 scored development questions. Answer accuracy requires separate rubric review.
 
 
 ---
@@ -161,7 +161,7 @@ The recorded q01 rank 2 score remains disputed. The excerpt discusses paper inve
 ## 🚀 **Next Steps**
 
 - Embed the remaining 110 filings (budget permitting) and re-run the full 20-question benchmark.
-- Run the official metric export on macOS (Recalculate crashes on Windows with a MemoryError at the `digest()` step), review generated answers, and score an independent held-out question set.
+- Confirm the streaming export on Windows, review benchmark answers after approved generation, and score an independently approved held-out question set.
 - Recommendations for PIMCO: use hybrid search for long legal and financial documents, and always show sources with a human reviewer in the loop.
 - With more time: add final 424B prospectuses and more deal types, re-rank results by section, and try a multi-step agent that compares deals and writes summaries.
 - Known limitations: partial document coverage; evaluation questions were written by the team rather than an independent held-out set; the app was built and tested mainly on macOS.
@@ -263,7 +263,10 @@ Use the [screenshots in the readiness report](docs/READINESS.md#a-gradio-migrati
 
 ### Final validation workflow
 
-- In **Independent AI passage review**, open q01 rank 2, inspect the original evidence, and explicitly save any correction. Recalculate and export after adjudication.
-- In **Filing relevance**, inspect all 12 filings for each of the seven questions. Copy the AI shortlist as a starting point, then edit it and verify the complete set. Resolve whether q01 requires proof of current physical custody and distinguish q14 deal collateral from sponsor-wide portfolio figures.
+- In **Independent AI passage review**, adjudicate q14 ranks 1–5 and s06 rank 1 using the cited evidence. Recalculate and export after saving any human corrections.
+- Keep the six verified filing sets. Resolve whether q01 requires proof of current physical custody before certifying a seventh set.
 - Have a separate reviewer inspect the 15 **Held-out proposals**. After independent support has been confirmed for each, export the frozen manifest. Run `python prepare_evaluation.py --heldout-manifest <approved-manifest>` for the offline baseline, then `python gradio_app.py --heldout-manifest <approved-manifest>` for separate review and metric export. Keep the held-out questions and evidence frozen once scoring begins.
 - Obtain approval before generating new benchmark answers or semantic snapshots. Review ready answers for factual correctness, evidence relevance, citation support, completeness, uncertainty and abstention. Missing review results remain pending.
+
+
+For submission, package only reviewed files. A source archive made with `git archive` from an approved commit excludes Git internals and ignored local files. If including processed data or current review records, add only the approved artifacts and inspect the ZIP entries before sharing. The adjacent full-directory ZIP found during the audit contains a `.env` entry and Git internals. If it was shared, rotate any credentials it contained and replace the shared copy.

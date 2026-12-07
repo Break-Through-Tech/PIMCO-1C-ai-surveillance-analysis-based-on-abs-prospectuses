@@ -232,12 +232,16 @@ def evidence_rows(hits):
 def citation_checks(result, evidence):
     core_fields = ("chunk_id", "file_name", "doc_url")
     metadata = ("deal_name", "filing_date")
-    actual = {source["reference"]: source for source in result.get("sources", [])}
+    sources = result.get("sources") or []
+    if not isinstance(sources, list):
+        raise ValueError("Answer sources must be a list.")
+    actual = {source["reference"]: source for source in sources
+              if isinstance(source, dict) and isinstance(source.get("reference"), str)}
     expected = {row["source_ref"]: row for row in evidence}
     used = set(re.findall(r"\[(S\d+)\]", result["answer"]))
     core_match = (
         actual.keys() == expected.keys()
-        and len(actual) == len(result.get("sources", []))
+        and len(actual) == len(sources)
         and all(all(source.get(k) == expected[ref][k] for k in core_fields)
                 for ref, source in actual.items())
     )
@@ -250,11 +254,13 @@ def citation_checks(result, evidence):
                                                    k in source and source[k] != expected[ref][k]
                                                    for k in metadata)}),
         "has_citations": bool(used),
-        "unknown_citations": sorted(used - actual.keys()),
+        "unknown_citations": sorted(used - expected.keys()),
+        "unmapped_citations": sorted((used & expected.keys()) - actual.keys()),
     }
 
 
-def answer_plan(metrics, candidates, abstention_hits, index_id, model, prompt_version, system_prompt):
+def answer_plan(metrics, candidates, abstention_hits, index_id, model, prompt_version, system_prompt,
+                *, case_files=None):
     plans = {}
     for row in metrics:
         qid = row["question_id"]
@@ -262,11 +268,14 @@ def answer_plan(metrics, candidates, abstention_hits, index_id, model, prompt_ve
         if qid == "q19":
             hits = abstention_hits
             scope = "Only the supplied excerpts from fully indexed filings. Coverage is limited."
-        elif not hits:
-            continue
         else:
             scope = "Evidence from the current fully indexed filing scope. Coverage is limited."
-        if qid not in {"q17", "q18", "q19"}:
+        if not hits:
+            continue
+        target = (case_files or {}).get(qid)
+        if target and any(hit["file_name"] != target for hit in hits):
+            raise ValueError(f"Answer evidence is outside the selected filing: {qid}")
+        if qid not in {"q17", "q18", "q19"} and not target:
             best_ranked = {}
             for hit in hits:
                 best_ranked.setdefault(hit["file_name"], hit)
@@ -277,6 +286,14 @@ def answer_plan(metrics, candidates, abstention_hits, index_id, model, prompt_ve
                         retrieval_version=RETRIEVAL_VERSION, scope=scope, evidence=evidence)
         plans[qid] = {**settings, "cache_id": digest(settings)}
     return plans
+
+
+def validate_answer_identity(result, plan, qid):
+    if (not isinstance(result, dict)
+            or any(result.get(k) != plan[k] for k in ("question", "model", "prompt_version"))
+            or not isinstance(result.get("answer"), str) or not result["answer"].strip()
+            or not isinstance(result.get("sources", []), list)):
+        raise ValueError(f"Answer identity or format mismatch: {qid}")
 
 
 def evaluate_answers(plans, metrics, output_dir, generate, *, question_ids=(), max_calls=0):
@@ -297,14 +314,15 @@ def evaluate_answers(plans, metrics, output_dir, generate, *, question_ids=(), m
                 saved = json.loads(path.read_text(encoding="utf-8"))
                 if saved.get("plan") != plan:
                     raise ValueError(f"Answer cache identity mismatch: {qid}")
-                results[qid] = saved["result"]
+                result = saved["result"]
+                validate_answer_identity(result, plan, qid)
+                results[qid] = result
             elif qid in requested:
                 try:
                     result = generate(plan)
                 except Exception as error:
                     raise RuntimeError(f"Answer request failed for {qid} ({type(error).__name__})") from None
-                if result.get("question") != plan["question"] or result.get("model") != plan["model"] or result.get("prompt_version") != plan["prompt_version"]:
-                    raise ValueError(f"Answer identity mismatch: {qid}")
+                validate_answer_identity(result, plan, qid)
                 write_once(path, json.dumps({"plan": plan, "result": result}, indent=2))
                 results[qid] = result
     for metric in metrics:
@@ -335,8 +353,12 @@ def merge_review_labels(template, submissions, key_fields, label_fields):
             value = row.get(field, "").strip()
             if field == "relevance_label" and value not in {"", "0", "1", "2"}:
                 raise ValueError(f"Invalid relevance label: {key}")
-            if field in LABELS and value and value not in {"PASS", "PARTIAL", "FAIL", "NA"}:
-                raise ValueError(f"Invalid {field} review label: {key}")
+            if field in LABELS and value:
+                allowed = {"PASS", "PARTIAL", "FAIL"}
+                if field == "appropriate_abstention":
+                    allowed.add("NA")
+                if value not in allowed:
+                    raise ValueError(f"Invalid {field} review label: {key}")
             if value:
                 by_key[key][field] = value
     return list(by_key.values())

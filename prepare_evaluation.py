@@ -94,7 +94,8 @@ def rank_heldout(backend, manifest, *, approved=False, question_ids=()):
         lambda _: None, {}, {}, lexical_only=True)
     metrics = [dict(question_id=c["id"], question=c["question"]) for c in cases]
     index = payload["index"]
-    plans = ev.answer_plan(metrics, selected, [], index, LLM_MODEL, PROMPT_VERSION, SYSTEM_PROMPT)
+    plans = ev.answer_plan(metrics, selected, [], index, LLM_MODEL, PROMPT_VERSION, SYSTEM_PROMPT,
+                           case_files={c["id"]: c["file"] for c in cases})
     with ev.advisory_lock(Path(manifest).resolve().parent, ".heldout_run.lock"):
         frozen = {p.parent for p in directory.parent.parent.glob("approved_*/offline_tfidf_v1/run_*/summary.json")}
         if any(p.parent != directory for p in frozen):

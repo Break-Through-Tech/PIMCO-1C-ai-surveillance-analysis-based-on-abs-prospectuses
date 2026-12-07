@@ -328,6 +328,8 @@ def generate_answer_from_passages(
     cited_refs = set(re.findall(r"\[(S\d+)\]", answer))
 
     unknown_refs = cited_refs - known_refs
+    if unknown_refs:
+        raise ValueError("Generated answer references evidence outside the supplied citation map.")
 
     result = {
         "question": question,
@@ -579,6 +581,16 @@ class ProspectusBackend:
                 question, file, TOP_K, not is_cached, cache_path=cache_path,
                 hybrid_search=self.search, indexed_lookup=self.lookup, generate_answer_from_passages=self.generate,
             )
+            if is_cached:
+                if not isinstance(result, dict):
+                    raise QueryError("The saved answer format is invalid.")
+                sources = result.get("sources", [])
+                if (result.get("question", question) != question or not isinstance(sources, list)
+                        or any(not self.resolve_source(source)
+                               or source["file_name"] not in self.complete_files
+                               or (file is not None and source["file_name"] != file)
+                               for source in sources)):
+                    raise QueryError("The saved answer does not match this question or filing scope.")
             return result, "Cached answer" if is_cached else "Live analysis"
 
     def examples(self):
@@ -617,6 +629,8 @@ class ProspectusBackend:
                 continue
 
     def resolve_source(self, source):
+        if not isinstance(source, dict) or not isinstance(source.get("chunk_id"), str):
+            return None
         chunk = self.lookup.get(source.get("chunk_id"))
         if chunk and all(source.get(key) == chunk[key] for key in ("file_name", "doc_url")):
             return chunk

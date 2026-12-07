@@ -415,6 +415,8 @@ def evaluation_workspace(app, backend, filing_details, passage_html, *, heldout=
                     checks = json.loads(row.get("citation_checks") or "{}")
                     if checks.get("unknown_citations"):
                         heading += "\n\nUnresolved citations " + ", ".join(checks["unknown_citations"])
+                    if checks.get("all_sources_match") is False or checks.get("source_metadata_mismatches"):
+                        heading += "\n\nSaved source mappings or filing metadata need review."
                     cited = set(re.findall(r"\[(S\d+)\]", row["answer"]))
                     if not cited:
                         heading += "\n\nThe answer contains no citation IDs."

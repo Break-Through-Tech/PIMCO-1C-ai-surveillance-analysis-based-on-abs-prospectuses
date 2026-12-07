@@ -81,6 +81,16 @@ class BackendTests(unittest.TestCase):
         self.assertEqual((result["answer"], origin), ("Previously saved", "Cached answer"))
         self.assertEqual(self.calls, [])
 
+    def test_cached_answer_rejects_evidence_from_another_filing(self):
+        path = question_cache_path("question", "first.htm", TOP_K, cache_dir=self.backend.cache_dir,
+                                   order_hash="order", source_hash="archive", indexed_count=3)
+        path.write_text(json.dumps({"question": "question", "answer": "Saved [S1]",
+                                    "sources": [self.backend.chunks[1] | {"reference": "S1"}]}),
+                        encoding="utf-8")
+        with self.assertRaisesRegex(QueryError, "filing scope"):
+            self.backend.analyze("question", "first.htm", False, {})
+        self.assertEqual(self.calls, [])
+
     def test_no_results_failure_accounting_and_links(self):
         self.backend.search = lambda *args, **kwargs: __import__("pandas").DataFrame()
         answer, _ = self.backend.analyze("missing results", None, True, {})

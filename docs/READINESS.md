@@ -1,8 +1,8 @@
 # ABS Surveillance migration and readiness report
 
-Updated December 3, 2026
+Updated December 6, 2026
 
-The Gradio application is ready for the four saved offline demos. The development benchmark has rankings for 16 questions and 75 AI passage suggestions. The consolidated review contains 83 human judgments, including all 75 primary passages. The workspace has zero complete filing truth sets and zero generated benchmark answers. Independent held-out accuracy and live endpoint behavior remain open.
+The Gradio application is ready for the four saved offline demos. The development benchmark has rankings for 16 questions and 75 AI passage suggestions. The consolidated review contains 83 human judgments, including all 75 primary passages. The workspace has six complete filing truth sets and zero generated benchmark answers. Independent held-out accuracy and live endpoint behavior remain open.
 
 ## A. Gradio migration
 
@@ -37,7 +37,7 @@ New files are `gradio_app.py`, `gradio_review.py`, `tests/test_gradio_app.py`, `
 | Citations and abstention | WORKING | Four saved demos had resolved citation IDs and correct source mappings. Toyota S1 establishes conditional Payment Date timing and a two-business-day fallback. The custodian identity demo abstains on the exact name and address. The saved cross-filing S3 date was corrected against its source. | Historical samples establish demo behavior. General factual accuracy still requires independent review. | P1 |
 | Offline examples and cache | WORKING | All four requested demos loaded in Chrome. Exact-scope cache integration test reused a result at the session cap with zero retrieval calls. Offline misses return a safe error. | Availability of cached custom questions depends on the restored cache and exact request identity. | P2 |
 | Development benchmark | PARTIALLY WORKING | The broad question bank has 20 rows. The current scoped export ranks 16/16 development cases, including 15 positive cases and q19 abstention. It contains 224 passage rows across four methods. | Only q17 and q18 have existing gold in the scoped rank-comparison table. Other overlap figures use candidate proposals. s07 has 0/1 candidate matches in the top eight. | P1 |
-| Human retrieval and filing truth | PARTIALLY WORKING | 75/75 primary ratings and 0/7 verified complete filing sets. Primary Precision@5 is 36/75 (48.0%) and Evidence Hit Rate@5 is 15/15 (100.0%). | Resolve q01 rank 2 and verify seven full filing sets. Filing hit and recall are pending. | P1 |
+| Human retrieval and filing truth | PARTIALLY WORKING | 75/75 primary ratings and 6/7 verified filing sets. Precision@5 is 35/75 (46.7%) and Evidence Hit Rate@5 is 14/15 (93.3%). | Adjudicate q14 and s06 passage labels. q01 filing truth remains unresolved. | P1 |
 | AI passage suggestions | WORKING | `eval/ai_passage_reviews.csv` joined one-to-one to all 75 positive primary top-five rows by exact evidence identity. The mean AI Precision@5 was 52% over 15 questions, counting only score 2 as directly relevant. Source excerpts matched and 19 items were flagged for review. | AI results describe passage relevance. Independent correctness needs human judgment. | P1 |
 | Answer quality benchmark | PARTIALLY WORKING | 16 ready-to-run plans, 0 generated Task 2 answers and 0 scored dimensions. The five historical manual pilot reviews remain in `task2_answers/task2_manual_evaluation.csv`. | No new approved completions or human answer review of the scoped benchmark. Historical pilot scores are preliminary. | P1 |
 | Independent held-out evaluation | MISSING | Fifteen team-authored proposals are present. Separate approval, frozen-manifest TF-IDF ranking, passage/filing/answer review and metric export passed an isolated fixture test. Export refused an unapproved set in Chrome. | Independent approval, an untouched evaluation run and scored results are outstanding. | P1 |
@@ -125,10 +125,12 @@ The [README benchmark workflow](../README.md#milestone-3-task-2-scoped-benchmark
 
 ## I. Independent AI retrieval evaluation
 
-The full development review now has 75 independent AI passage proposals and 84 filing decisions across seven questions and all 12 indexed filings. The AI results are 44.0% passage Precision@5 and 73.3% evidence hit rate across 15 questions. Filing hit rate is 83.3% and macro recall is 58.8% across six complete positive proposals. q01 remains uncertain. The consolidated human progress is 75/75 primary passages and 0/7 complete filing sets. Chrome previously verified the independent review controls. [Review results, evidence and approval steps](../eval/INDEPENDENT_RETRIEVAL_REVIEW.md)
+The full development review now has 75 independent AI passage proposals and 84 filing decisions across seven questions and all 12 indexed filings. The AI results are 44.0% passage Precision@5 and 73.3% evidence hit rate across 15 questions. Filing hit rate is 83.3% and macro recall is 58.8% across six complete positive proposals. q01 remains uncertain. The consolidated human progress is 75/75 primary passages and 6/7 complete filing sets. Chrome previously verified the independent review controls. [Review results, evidence and approval steps](../eval/INDEPENDENT_RETRIEVAL_REVIEW.md)
 
 
 ## J. Final validation and reproduction
+
+This section records the December 3 archive import. Section K gives the current saved results.
 
 The canonical Gradio review inputs are under `data/processed/evaluation_runs/task2_v1/bf9dbb9fd27a5681/human/`. The teammate archive `eval/saivya_ratings_75.zip.zip` carries 83 human rows and 84 original revision records. All 22 overlapping rows matched the live CSV exactly. The import added 61 rows, checked the question/method/rank/chunk key and source fingerprint against the active evidence, and preserved the original history. A repeat import added zero rows. The clean-workspace test regenerated `run_4145a75b48b01a2d` and matched every exported file byte-for-byte to `eval/pimco_evaluation_results.zip`. The benchmark uses the 12 complete filings out of 122 processed.
 
@@ -147,3 +149,67 @@ The streaming digest matches the earlier canonical JSON digest. CSV output and t
 See the [final validation workflow](../README.md#final-validation-workflow) for filing adjudication, held-out approval, and API-gated answer review. The independent proposals and synthetic test fixtures do not feed the saved human metric inputs.
 
 Final Chrome validation showed 75/75 ratings, the q01 dispute flag, all seven 12-filing matrices, pending answers, and the 0/15 approval queue. Windows runtime was unavailable. No paid API calls or embedding generation were performed.
+
+
+## K. Submission audit
+
+### Current baseline and reproduced results
+
+The current development run is `run_9b9f05e6e3fed39c`. Recalculating it with a temporary copy of the current human inputs reproduced the same identifier and files byte-for-byte. All 75 primary judgments and six verified filing sets entered their respective denominators. q01 remains outside filing metrics. q19 remains outside positive retrieval metrics.
+
+| Human development metric | Before audit changes | After audit changes |
+|---|---:|---:|
+| Passage Precision@5 | 35/75 (46.7%), 15 questions | 35/75 (46.7%), 15 questions |
+| Evidence Hit@5 | 14/15 (93.3%) | 14/15 (93.3%) |
+| Filing Hit@5 | 5/6 (83.3%) | 5/6 (83.3%) |
+| Filing Recall@5 | 58.8% macro over six verified sets | 58.8% macro over six verified sets |
+
+### Required human adjudication
+
+| Question and rank | Filing and passage | Saved → proposed | Evidence and reason |
+|---|---|---:|---|
+| q14 hybrid 1 | AFS 2025-01-06 · `0001193125-25-002125_5bcf3f4681_chunk_104` | 2 → 1 | The pool is expressly predominantly prime. |
+| q14 hybrid 2 | AFS 2025-10-23 · `0001193125-25-248485_4074f36c93_chunk_89` | 2 → 1 | The filing distinguishes its predominantly prime securitization from the sponsor portfolio. |
+| q14 hybrid 3 | AFS 2026-04-03 · `0001193125-26-142046_331464f52f_chunk_88` | 2 → 1 | The subprime discussion concerns broader delinquency experience. The specific pool is predominantly prime. |
+| q14 hybrid 4 | AFS 2025-07-03 · `0001193125-25-155549_63714c78a0_chunk_105` | 2 → 1 | The passage expressly describes a predominantly prime securitization. |
+| q14 hybrid 5 | AFS 2026-07-02 · `0001193125-26-294517_4e557fbf49_chunk_88` | 2 → 1 | The sponsor-wide portfolio discussion includes subprime contracts. The filed pool is predominantly prime. |
+| s06 TF-IDF 1 | AFS 2025-01-06 · `0001193125-25-002125_5bcf3f4681_chunk_145` | 2 → 0 | The control clause is real. The January 2025 filing is outside Toyota April 2026 and AFS May and June 2024. |
+
+The q14 qualifying May 15, 2024 AFS filing states its trust property consists primarily of contracts made to subprime borrowers in `0001193125-24-139394_6460085a42_chunk_36`. That chunk is hybrid rank 6 and TF-IDF rank 1. The five hybrid passages are useful **exclusion evidence**, so the existing score of 1 can capture their partial relevance. Scoring currently counts every accepted 2 as a hit. It cannot distinguish positive and exclusion evidence by itself, which explains the 100% saved passage Precision@5 alongside a 0% filing hit. s06 rank 2 still directly supports one named deal. The verified filing sets already encode both questions correctly. If all six proposed passage changes are approved, Precision@5 becomes 29/75 (38.7%) and Evidence Hit@5 becomes 13/15 (86.7%). Filing denominators and results stay the same. These are conditional figures.
+
+### Matched offline retrieval experiment
+
+Use the current export's `passages.csv` and `filing_truth.csv`. Select q02, q05, q09, q10 and q14, the five complete filing sets with both methods present. For each method sort by passage rank, deduplicate by filing preserving first occurrence, and take five. For the fixed-budget variant prepend the first TF-IDF filing to the hybrid list, deduplicate and take five. In the wider variant take up to eight distinct filings from the saved eight hybrid passages. Score against the same five verified sets.
+
+| Variant | Filing hit | Macro filing recall | Passage P@5 / evidence Hit@5 |
+|---|---:|---:|---|
+| Saved hybrid @5 | 4/5 (80%) | 57.3% | 15/25 (60.0%) / 5/5 under recorded ratings |
+| Saved TF-IDF @5 | 5/5 (100%) | 79.1% | Pending, incomplete comparable passage labels |
+| Hybrid with one lexical filing reserved @5 | 5/5 (100%) | 77.3% | Pending, changed passages require review |
+| Saved hybrid @8 | 5/5 (100%) | 79.3% | Different filing cutoff |
+
+The q14 positive survives fusion and fails the top-five cutoff. The rank-1 TF-IDF result puts it inside that cutoff. Live hybrid uses separate top-50 chunk lists, RRF, then first occurrence per filing for a cross-filing answer. Similar filings can consume both candidate slots and final filing slots. TF-IDF passage replay can produce several hits from one filing. The five-question pilot lacks comparable passage labels, uses development evidence and gives the wider variant a different cutoff. Production ranking therefore stays fixed. Score a separately approved held-out set before adopting a new candidate policy. Boolean date/deal filters would help if exact filing scope is provided, but benchmark questions typed in natural language do not currently enforce that list in retrieval.
+
+### Verified defects and safe changes
+
+| Severity | Area | Finding and change |
+|---|---|---|
+| Critical | Submission ZIP | The adjacent full-directory ZIP contains `.env` and 587 Git-internal entries. The file is ignored and absent from tracked paths and the two evaluation ZIPs. A filename-only and common-pattern scan found no tracked match in the inspected sources. Replace the adjacent ZIP before sharing. If it has been shared, rotate any credentials it contained. Secret values were not inspected. |
+| High | Label interpretation | q14 conflates positive and exclusion evidence, and s06 uses a different filing date at rank 1. The proposed corrections above preserve the actual human judgments and revisions. |
+| High | Answer evidence | The previous answer planner deduplicated most questions by filing, leaving one excerpt for several single-filing questions. `prospectus_evaluation.py`, the notebook and `prepare_evaluation.py` now pass explicit single-filing scopes, keep multiple passages and reject foreign evidence on those scopes. Newly prepared answer case IDs change when evidence changes. Historic cases are retained. |
+| High | Citation and cache validation | `prospectus_backend.py` rejects newly generated answers with unknown citation IDs before cache write and rejects cached evidence that resolves outside the request scope. `prospectus_evaluation.py` checks cached benchmark result identity and distinguishes unknown citations from known evidence IDs missing a returned mapping. `gradio_review.py` surfaces mapping or metadata discrepancies. |
+| Medium | Answer rubric | Direct CSV imports could mark factual correctness or other required dimensions NA, causing the exporter to exclude those ratings. NA is now accepted only for the abstention dimension. |
+
+q05 benchmark evidence includes the American Express card-receivables passage and auto-deal distractors. q14's frozen answer evidence contains the qualifying May AFS source at rank 6 despite the filing miss at five. q18's cited contractual sales, pledge and recharacterization evidence can support intended transfer structure, but does not prove a legally effective true sale at each step. The historical demo's opening “No” is too categorical. q19 retrieves background student-loan references from a trustee litigation disclosure and a description of sponsor activity. They do not establish collateral in the indexed deals. All four benchmark answers are pending. Citation checks validate references and provenance. Human review is required to verify individual claims.
+
+Research Assistant custom responses are stored under `data/processed/task2_answers/custom_*.json` and reuse the exact question, scope and checkpoint key. Benchmark completions are stored separately under `data/processed/evaluation_runs/answers/` by planned evidence identity. Run the notebook’s offline Task 2 planning and export cells before authorizing benchmark completions so the current single-filing evidence rule is reflected. Use the answer review queue for the generated records. Held-out plans and scores are stored below their approved-manifest directory and eligible only after independent approval. The existing q18 retrieval supplement was developed with development evidence and cannot establish independent generalization.
+
+### Remaining submission gates
+
+1. Replace the exposed full-directory archive. If shared, rotate the credentials and retire the shared copy.
+2. Adjudicate the six q14/s06 passage labels and settle whether q01 needs documentation of current physical holdings. Keep the q01 filing set incomplete until supported.
+3. Approve the 15 held-out proposals through an independent reviewer, then run the isolated benchmark without changing the frozen set.
+4. Obtain approval before any live generation or new embeddings. Complete the six answer rubric dimensions on generated responses. Keep the saved demos separate from benchmark results.
+5. Confirm with the advisor whether the 424H HTML material satisfies the requested 424B/PDF deliverable and whether ticker or deal-type metadata is required. The indexed scope remains 12 of 122 filings.
+
+Validation used `MPLCONFIGDIR=/tmp/pimco-mpl python3.12 -m unittest discover -s tests -v` on macOS and a byte-for-byte temporary re-export. Live API, external downloads, a new FAISS build, fresh Chrome, and Windows runtime tests were outside this audit run.
